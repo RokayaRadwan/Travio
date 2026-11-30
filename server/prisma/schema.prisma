@@ -15,6 +15,7 @@ model Trip {
   endDate     DateTime
   createdAt   DateTime   @default(now())
   activities  Activity[]
+  proposals   Proposal[]
 }
 
 // Jana: one planned activity on one day of a trip (FR-24)
@@ -32,4 +33,39 @@ model Activity {
   proposedBy  String?  // filled in when it came from an approved proposal
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+// Jana: an activity a member suggests for the group to vote on (FR-32)
+model Proposal {
+  id          Int       @id @default(autoincrement())
+  tripId      Int
+  trip        Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  name        String
+  day         String
+  startTime   String
+  durationMin Int
+  place       String?
+  notes       String?
+  links       String?
+  reason      String?
+  proposedBy  String    // member name (stand-in until users exist)
+  status      String    @default("open") // open, approved_by_organizer, rejected_by_organizer, approved_by_vote, rejected_by_vote
+  deadline    DateTime  // 00:00 on the activity's day
+  decidedAt   DateTime?
+  activityId  Int?      // the activity created when it was approved
+  createdAt   DateTime  @default(now())
+  votes       Vote[]
+}
+
+// Jana: one member's Yes/No vote on a proposal; one vote per member (FR-34)
+model Vote {
+  id         Int      @id @default(autoincrement())
+  proposalId Int
+  proposal   Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  voter      String   // member name (stand-in until users exist)
+  value      String   // "yes" or "no"
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([proposalId, voter])
 }

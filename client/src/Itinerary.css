@@ -74,3 +74,18 @@
   .itin-actions { width: 100%; }
   .itin-actions button { flex: 1; }
 }
+
+/* Trip tabs: Itinerary / Decisions */
+.itin-tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+.itin-tab { border: none !important; border-bottom: 3px solid transparent !important; border-radius: 0 !important; font-weight: 600; }
+.itin-tab.active { border-bottom-color: #1f2328 !important; }
+
+/* Proposals */
+.itin-proposal-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+.itin-status { font-size: 0.85rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; border: 1px solid #b8bec6; }
+.itin-status-open { background: #eef2ff; border-color: #6b7fd7; color: #24306b; }
+.itin-status-approved { background: #e6f4ea; border-color: #6fbf73; color: #1e4620; }
+.itin-status-rejected { background: #fdecea; border-color: #e0605a; color: #7a1c15; }
+.itin-votes { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+.itin-vote-buttons { margin-top: 8px; flex-wrap: wrap; }
+.itin-approve { color: #1e6b2a !important; border-color: #1e6b2a !important; }

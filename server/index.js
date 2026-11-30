@@ -3,6 +3,7 @@ const express = require("express");
 const cors = require("cors");
 const { PrismaClient } = require("@prisma/client");
 const activityRoutes = require("./routes/activities");
+const proposalRoutes = require("./routes/proposals");
 
 const prisma = new PrismaClient();
 const app = express();
@@ -27,6 +28,7 @@ app.post("/api/trips", async (req, res) => {
 
 // Jana: itinerary and activity routes
 app.use("/api", activityRoutes(prisma));
+app.use("/api", proposalRoutes(prisma));
 
 // Any unexpected error: plain message, no technical details (NFR-18)
 app.use((err, req, res, next) => {

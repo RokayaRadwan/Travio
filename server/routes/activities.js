@@ -206,3 +206,6 @@ module.exports = function activityRoutes(prisma) {
 
   return router;
 };
+
+// Shared with routes/proposals.js (proposals use the same checks as activities)
+module.exports.helpers = { validateActivity, cleanActivity, overlaps, timeRange, tripDays };

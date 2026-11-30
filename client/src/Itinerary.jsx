@@ -1,35 +1,25 @@
-// Jana — Itinerary page (UC-13 to UC-16)
-// Shows one tab per trip day and that day's activities.
-// The organizer can add, edit, move and delete activities.
+// Jana — Trip page with the Itinerary and Decisions tabs (UC-13 to UC-16, UC-18 to UC-20)
+// Itinerary: one tab per trip day and that day's activities.
+// The organizer adds, edits, moves and deletes activities; participants propose them.
 import { useEffect, useState } from "react";
+import ActivityForm, { EMPTY_FORM, dayLabel, durationLabel } from "./ActivityForm";
+import Decisions from "./Decisions";
 import "./Itinerary.css";
-
-const EMPTY_FORM = { name: "", day: "", startTime: "", durationMin: "", place: "", notes: "", links: "" };
-
-// "2026-11-14" -> "Sat 14 Nov"
-function dayLabel(day) {
-  return new Date(day + "T00:00:00Z").toLocaleDateString("en-GB", {
-    weekday: "short", day: "numeric", month: "short", timeZone: "UTC",
-  });
-}
-
-// 90 -> "1 h 30 min"
-function durationLabel(minutes) {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h && m) return `${h} h ${m} min`;
-  if (h) return `${h} h`;
-  return `${m} min`;
-}
 
 export default function Itinerary({ tripId, onBack }) {
   const [data, setData] = useState(null);          // { trip, days, activities }
   const [loadError, setLoadError] = useState("");
   const [selectedDay, setSelectedDay] = useState("");
-  // Temporary stand-in for login: choose the role to test with (replaced by Fouad's login later)
-  const [role, setRole] = useState("organizer");
+  const [tab, setTab] = useState("itinerary");     // "itinerary" or "decisions"
+  // Temporary stand-in for login: pick which demo member you are (replaced by Fouad's login later)
+  const [members, setMembers] = useState([]);
+  const [viewerName, setViewerName] = useState("Omar");
   const [form, setForm] = useState(null);           // null = form closed
   const [message, setMessage] = useState("");
+  const [proposeDay, setProposeDay] = useState(null);
+
+  const viewer = members.find((m) => m.name === viewerName) || { name: viewerName, role: "participant" };
+  const headers = { "x-user": viewer.name, "x-role": viewer.role };
 
   async function load(dayToShow) {
     try {
@@ -51,6 +41,7 @@ export default function Itinerary({ tripId, onBack }) {
 
   useEffect(() => {
     load();
+    fetch("/api/demo-members").then((res) => res.json()).then(setMembers).catch(() => {});
   }, [tripId]);
 
   // Hide the confirmation message after 4 seconds
@@ -69,6 +60,7 @@ export default function Itinerary({ tripId, onBack }) {
       mode: "edit",
       id: activity.id,
       values: {
+        ...EMPTY_FORM,
         name: activity.name,
         day: activity.day,
         startTime: activity.startTime,
@@ -92,7 +84,7 @@ export default function Itinerary({ tripId, onBack }) {
     try {
       const res = await fetch(url, {
         method: isAdd ? "POST" : "PUT",
-        headers: { "Content-Type": "application/json", "x-role": role },
+        headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify({ ...form.values, confirmOverlap }),
       });
       const body = res.status === 204 ? {} : await res.json();
@@ -121,10 +113,7 @@ export default function Itinerary({ tripId, onBack }) {
   async function deleteActivity(activity) {
     if (!window.confirm(`Delete ${activity.name}? This can't be undone.`)) return;
     try {
-      const res = await fetch(`/api/activities/${activity.id}`, {
-        method: "DELETE",
-        headers: { "x-role": role },
-      });
+      const res = await fetch(`/api/activities/${activity.id}`, { method: "DELETE", headers });
       if (res.status === 204) setMessage("Activity deleted");
       else {
         const body = await res.json();
@@ -134,6 +123,11 @@ export default function Itinerary({ tripId, onBack }) {
       setMessage("Couldn't delete the activity. Please try again.");
     }
     load();
+  }
+
+  function proposeFor(day) {
+    setProposeDay(day);
+    setTab("decisions");
   }
 
   if (loadError) {
@@ -146,7 +140,7 @@ export default function Itinerary({ tripId, onBack }) {
   }
   if (!data) return <main className="itin"><p>Loading itinerary…</p></main>;
 
-  const isOrganizer = role === "organizer";
+  const isOrganizer = viewer.role === "organizer";
   const dayActivities = data.activities.filter((a) => a.day === selectedDay);
 
   return (
@@ -162,156 +156,109 @@ export default function Itinerary({ tripId, onBack }) {
         </div>
         <label className="itin-role">
           Viewing as
-          <select value={role} onChange={(e) => { setRole(e.target.value); setForm(null); }}>
-            <option value="organizer">Organizer</option>
-            <option value="participant">Participant</option>
+          <select value={viewerName} onChange={(e) => { setViewerName(e.target.value); setForm(null); }}>
+            {members.map((m) => (
+              <option key={m.name} value={m.name}>
+                {m.name} ({m.role === "organizer" ? "Organizer" : "Participant"})
+              </option>
+            ))}
           </select>
         </label>
       </header>
 
-      {/* One tab per trip day (FR-20) */}
-      <nav className="itin-days" aria-label="Trip days">
-        {data.days.map((day, i) => (
-          <button
-            key={day}
-            className={day === selectedDay ? "itin-day active" : "itin-day"}
-            onClick={() => { setSelectedDay(day); setForm(null); }}
-          >
-            Day {i + 1} · {dayLabel(day)}
-          </button>
-        ))}
+      {/* Trip tabs */}
+      <nav className="itin-tabs" aria-label="Trip sections">
+        <button className={tab === "itinerary" ? "itin-tab active" : "itin-tab"} onClick={() => setTab("itinerary")}>
+          Itinerary
+        </button>
+        <button className={tab === "decisions" ? "itin-tab active" : "itin-tab"} onClick={() => setTab("decisions")}>
+          Decisions
+        </button>
       </nav>
 
-      {message && <p className="itin-message" role="status">{message}</p>}
-
-      <section className="itin-day-panel">
-        <div className="itin-day-title">
-          <h2>{dayLabel(selectedDay)}</h2>
-          {isOrganizer && !form && (
-            <button className="itin-primary" onClick={openAddForm}>+ Add activity</button>
-          )}
-        </div>
-
-        {form && (
-          <ActivityForm
-            form={form}
-            days={data.days}
-            onChange={updateField}
-            onSave={() => saveActivity(false)}
-            onSaveAnyway={() => saveActivity(true)}
-            onCancel={() => setForm(null)}
-          />
-        )}
-
-        {/* The day's activities in time order (FR-21) */}
-        {dayActivities.length === 0 ? (
-          <div className="itin-empty">
-            <p>No activities planned yet.</p>
-            {!isOrganizer && <p className="itin-muted">Proposing activities is coming soon.</p>}
-          </div>
-        ) : (
-          <ul className="itin-list">
-            {dayActivities.map((a) => (
-              <li key={a.id} className="itin-item">
-                <div className="itin-time">{a.startTime}</div>
-                <div className="itin-body">
-                  <strong>{a.name}</strong>
-                  <span className="itin-muted"> · {durationLabel(a.durationMin)}</span>
-                  {a.place && <div className="itin-muted">📍 {a.place}</div>}
-                  {a.notes && <div>{a.notes}</div>}
-                  {a.links && a.links.split("\n").map((link) => (
-                    <div key={link}><a href={link} target="_blank" rel="noreferrer">{link}</a></div>
-                  ))}
-                  {a.proposedBy && <div className="itin-muted">Proposed by {a.proposedBy}</div>}
-                  {/* Overlap warning visible to everyone (FR-26): icon and text, not colour alone */}
-                  {a.overlapsWith.length > 0 && (
-                    <div className="itin-warning">⚠ Overlaps with {a.overlapsWith.join(", ")}</div>
-                  )}
-                </div>
-                {isOrganizer && (
-                  <div className="itin-actions">
-                    <button onClick={() => openEditForm(a)}>Edit</button>
-                    <button className="itin-danger" onClick={() => deleteActivity(a)}>Delete</button>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </main>
-  );
-}
-
-// The Add / Edit activity form (FR-24, FR-25, FR-27, FR-28)
-function ActivityForm({ form, days, onChange, onSave, onSaveAnyway, onCancel }) {
-  const { values, errors } = form;
-  const field = (name) => ({
-    id: `act-${name}`,
-    value: values[name],
-    onChange: (e) => onChange(name, e.target.value),
-  });
-
-  return (
-    <form
-      className="itin-form"
-      onSubmit={(e) => { e.preventDefault(); onSave(); }}
-      noValidate
-    >
-      <h3>{form.mode === "add" ? "Add activity" : "Edit activity"}</h3>
-
-      <label htmlFor="act-name">Name *</label>
-      <input {...field("name")} maxLength={100} placeholder="e.g. Qaitbay Citadel" />
-      {errors.name && <p className="itin-field-error">{errors.name}</p>}
-
-      <div className="itin-row">
-        <div>
-          <label htmlFor="act-day">Day *</label>
-          <select {...field("day")}>
-            {days.map((d, i) => <option key={d} value={d}>Day {i + 1} · {dayLabel(d)}</option>)}
-          </select>
-          {errors.day && <p className="itin-field-error">{errors.day}</p>}
-        </div>
-        <div>
-          <label htmlFor="act-startTime">Start time *</label>
-          <input type="time" {...field("startTime")} />
-          {errors.startTime && <p className="itin-field-error">{errors.startTime}</p>}
-        </div>
-        <div>
-          <label htmlFor="act-durationMin">Duration (minutes) *</label>
-          <input type="number" min="5" max="1440" step="5" {...field("durationMin")} placeholder="e.g. 90" />
-          {errors.durationMin && <p className="itin-field-error">{errors.durationMin}</p>}
-        </div>
-      </div>
-
-      <label htmlFor="act-place">Place</label>
-      <input {...field("place")} placeholder="e.g. Qaitbay Citadel, Alexandria" />
-      {errors.place && <p className="itin-field-error">{errors.place}</p>}
-
-      <label htmlFor="act-notes">Notes</label>
-      <textarea {...field("notes")} rows={2} maxLength={1000} />
-      {errors.notes && <p className="itin-field-error">{errors.notes}</p>}
-
-      <label htmlFor="act-links">Links (one per line)</label>
-      <textarea {...field("links")} rows={2} placeholder="https://…" />
-      {errors.links && <p className="itin-field-error">{errors.links}</p>}
-
-      {errors.general && <p className="itin-error">{errors.general}</p>}
-
-      {form.overlap ? (
-        <div className="itin-warning itin-overlap-box">
-          <p>⚠ {form.overlap}</p>
-          <button type="button" className="itin-primary" onClick={onSaveAnyway}>Save anyway</button>
-          <button type="button" onClick={() => document.getElementById("act-startTime").focus()}>
-            Change time
-          </button>
-        </div>
+      {tab === "decisions" ? (
+        <Decisions
+          tripId={tripId}
+          days={data.days}
+          viewer={viewer}
+          headers={headers}
+          proposeDay={proposeDay}
+          onProposeDayUsed={() => setProposeDay(null)}
+          onItineraryChanged={() => load()}
+        />
       ) : (
-        <div className="itin-form-buttons">
-          <button type="submit" className="itin-primary">Save</button>
-          <button type="button" onClick={onCancel}>Cancel</button>
-        </div>
+        <>
+          {/* One tab per trip day (FR-20) */}
+          <nav className="itin-days" aria-label="Trip days">
+            {data.days.map((day, i) => (
+              <button
+                key={day}
+                className={day === selectedDay ? "itin-day active" : "itin-day"}
+                onClick={() => { setSelectedDay(day); setForm(null); }}
+              >
+                Day {i + 1} · {dayLabel(day)}
+              </button>
+            ))}
+          </nav>
+
+          {message && <p className="itin-message" role="status">{message}</p>}
+
+          <section className="itin-day-panel">
+            <div className="itin-day-title">
+              <h2>{dayLabel(selectedDay)}</h2>
+              {!form && (isOrganizer
+                ? <button className="itin-primary" onClick={openAddForm}>+ Add activity</button>
+                : <button className="itin-primary" onClick={() => proposeFor(selectedDay)}>+ Propose activity</button>
+              )}
+            </div>
+
+            {form && (
+              <ActivityForm
+                form={form}
+                days={data.days}
+                title={form.mode === "add" ? "Add activity" : "Edit activity"}
+                onChange={updateField}
+                onSave={() => saveActivity(false)}
+                onSaveAnyway={() => saveActivity(true)}
+                onCancel={() => setForm(null)}
+              />
+            )}
+
+            {/* The day's activities in time order (FR-21) */}
+            {dayActivities.length === 0 ? (
+              <div className="itin-empty"><p>No activities planned yet.</p></div>
+            ) : (
+              <ul className="itin-list">
+                {dayActivities.map((a) => (
+                  <li key={a.id} className="itin-item">
+                    <div className="itin-time">{a.startTime}</div>
+                    <div className="itin-body">
+                      <strong>{a.name}</strong>
+                      <span className="itin-muted"> · {durationLabel(a.durationMin)}</span>
+                      {a.place && <div className="itin-muted">📍 {a.place}</div>}
+                      {a.notes && <div>{a.notes}</div>}
+                      {a.links && a.links.split("\n").map((link) => (
+                        <div key={link}><a href={link} target="_blank" rel="noreferrer">{link}</a></div>
+                      ))}
+                      {a.proposedBy && <div className="itin-muted">Proposed by {a.proposedBy}</div>}
+                      {/* Overlap warning visible to everyone (FR-26): icon and text, not colour alone */}
+                      {a.overlapsWith.length > 0 && (
+                        <div className="itin-warning">⚠ Overlaps with {a.overlapsWith.join(", ")}</div>
+                      )}
+                    </div>
+                    {isOrganizer && (
+                      <div className="itin-actions">
+                        <button onClick={() => openEditForm(a)}>Edit</button>
+                        <button className="itin-danger" onClick={() => deleteActivity(a)}>Delete</button>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
       )}
-    </form>
+    </main>
   );
 }
