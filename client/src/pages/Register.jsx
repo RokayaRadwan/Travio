@@ -1,9 +1,14 @@
 // UC-01 Register account
 import { useState } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../authContext";
+import AuthLayout from "../components/AuthLayout.jsx";
+import { Button } from "../components/Button.jsx";
+import Field from "../components/Field.jsx";
+import useTitle from "../lib/useTitle";
 
 export default function Register() {
+  useTitle("Create your account");
   const { user, register } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -34,20 +39,16 @@ export default function Register() {
   }
 
   return (
-    <main className="page narrow">
-      <h1>Create your account</h1>
-      <form onSubmit={handleSubmit} className="form" noValidate>
+    <AuthLayout mode="register" next={next} title="Create your account" subtitle="Plan trips and split costs with your group.">
+      <form onSubmit={handleSubmit} className="auth__form" noValidate>
+        <Field id="name" label="Name" value={form.name} onChange={update("name")} autoComplete="name" error={fields.name} />
+        <Field id="email" label="Email" type="email" placeholder="you@example.com" value={form.email}
+          onChange={update("email")} autoComplete="email" error={fields.email} />
+        <Field id="password" label="Password" type="password" value={form.password} onChange={update("password")}
+          autoComplete="new-password" hint="At least 8 characters" error={fields.password} />
         {error && <p className="alert" role="alert">{error}</p>}
-        <label>Name<input value={form.name} onChange={update("name")} autoComplete="name" />
-          {fields.name && <span className="field-error">{fields.name}</span>}</label>
-        <label>Email<input type="email" value={form.email} onChange={update("email")} autoComplete="email" />
-          {fields.email && <span className="field-error">{fields.email}</span>}</label>
-        <label>Password<input type="password" value={form.password} onChange={update("password")} autoComplete="new-password" />
-          <span className="hint">At least 8 characters</span>
-          {fields.password && <span className="field-error">{fields.password}</span>}</label>
-        <button type="submit" disabled={busy}>{busy ? "Creating account…" : "Create account"}</button>
+        <Button type="submit" size="lg" block disabled={busy}>{busy ? "Creating account…" : "Create account"}</Button>
       </form>
-      <p>Already have an account? <Link to={`/login?next=${encodeURIComponent(next)}`}>Log in</Link></p>
-    </main>
+    </AuthLayout>
   );
 }

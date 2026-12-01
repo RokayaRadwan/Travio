@@ -1,9 +1,14 @@
 // UC-02 Log in
 import { useState } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../authContext";
+import AuthLayout from "../components/AuthLayout.jsx";
+import { Button } from "../components/Button.jsx";
+import Field from "../components/Field.jsx";
+import useTitle from "../lib/useTitle";
 
 export default function Login() {
+  useTitle("Log in");
   const { user, login } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -30,15 +35,15 @@ export default function Login() {
   }
 
   return (
-    <main className="page narrow">
-      <h1>Log in</h1>
-      <form onSubmit={handleSubmit} className="form">
+    <AuthLayout mode="login" next={next} title="Welcome back" subtitle="Good to see you. Where to next?">
+      <form onSubmit={handleSubmit} className="auth__form">
+        <Field id="email" label="Email" type="email" placeholder="you@example.com" value={email}
+          onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+        <Field id="password" label="Password" type="password" value={password}
+          onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
         {error && <p className="alert" role="alert">{error}</p>}
-        <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></label>
-        <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" /></label>
-        <button type="submit" disabled={busy}>{busy ? "Logging in…" : "Log in"}</button>
+        <Button type="submit" size="lg" block disabled={busy}>{busy ? "Logging in…" : "Log in"}</Button>
       </form>
-      <p>New to Travio? <Link to={`/register?next=${encodeURIComponent(next)}`}>Create an account</Link></p>
-    </main>
+    </AuthLayout>
   );
 }

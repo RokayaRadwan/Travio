@@ -45,8 +45,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<HomeOrLanding />} />
-      <Route path="/login" element={legacy(<Login />)} />
-      <Route path="/register" element={legacy(<Register />)} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
       <Route path="/join/:token" element={legacy(<Join />)} />
       <Route path="/trips/new" element={<RequireAuth>{legacy(<CreateTrip />)}</RequireAuth>} />
       <Route path="/trips/:tripId" element={<RequireAuth>{legacy(<Trip />)}</RequireAuth>} />
