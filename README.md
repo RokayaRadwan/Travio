@@ -1,18 +1,27 @@
 # Travio
 
 Collaborative travel planner and budget manager (Software Engineering course project).
-React + Vite client, Node.js + Express API, SQLite through Prisma 6.
+React + Vite client, Node.js + Express API, PostgreSQL on Supabase through Prisma 6.
 
 ## Setup (first time)
 
-You need Node.js LTS and Git (`node -v`, `npm -v`, `git --version` should all print a version).
+You need Node.js LTS and Git (`node -v`, `npm -v`, `git --version` should all print a version),
+and the team's Supabase database password (ask in the group chat; never commit it).
 
 ```bash
 git clone https://github.com/RokayaRadwan/Travio.git
 cd Travio/server
 npm install
 cp .env.example .env          # Windows: copy .env.example .env
-npx prisma migrate dev        # creates server/dev.db
+```
+
+Open `server/.env` and fill in `DATABASE_URL` and `DIRECT_URL`. Copy both from the Supabase
+dashboard: the project → **Connect** → **ORMs** → **Prisma**, then put the password in
+place of `[YOUR-PASSWORD]`. Then:
+
+```bash
+npx prisma migrate deploy     # applies any migrations the shared database doesn't have yet
+npx prisma generate           # builds the Prisma client for your machine
 npm run seed                  # test users + a test trip (safe to rerun)
 npm run dev                   # API on http://localhost:3000
 ```
@@ -25,7 +34,25 @@ npm install
 npm run dev                   # open http://localhost:5173
 ```
 
-After pulling changes that touch `server/prisma/`, run `npx prisma migrate dev` again.
+After pulling changes that touch `server/prisma/`, run `npx prisma generate`. The database
+itself is shared, so whoever merged the schema change has already migrated it.
+
+## The shared database: rules
+
+All three of us use **one** Supabase database, so anything you do to it, everyone sees.
+
+- **Never** run `npx prisma migrate reset`, `npx prisma db push` or `migrate dev` with
+  `--force`. They can wipe everyone's data. If Prisma ever asks "Do you want to reset the
+  database?", answer **no** and ask in the group chat.
+- **Changing the schema:** edit `schema.prisma` on your branch, then create the migration
+  file without applying it: `npx prisma migrate dev --create-only --name <what-changed>`.
+  Commit it in its own small PR. After the PR is merged, the person who merged it runs
+  `npx prisma migrate deploy` once and posts in the group chat.
+- Test data you create (trips, users, expenses) is visible to the others. Use your own
+  test accounts, and never put real passwords or personal data in.
+- Every table has Row Level Security turned on with no policies. That blocks Supabase's
+  automatic REST API, which we don't use. Prisma is unaffected. New tables need the same
+  line in their migration: `ALTER TABLE "Name" ENABLE ROW LEVEL SECURITY;`.
 
 ## Test logins
 

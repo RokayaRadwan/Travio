@@ -1,7 +1,9 @@
 // Travio — full schema (Phase 4).
 // Conventions:
-//   - SQLite has no enums, so roles and statuses are Strings with the allowed
-//     values listed in a comment.
+//   - Roles and statuses are Strings with the allowed values listed in a
+//     comment (kept from the SQLite draft, so no enum migrations are needed).
+//   - The database is one shared Supabase Postgres. Never run
+//     `prisma migrate reset` or `db push` against it; see README.
 //   - All money is an Int in piastres (EGP 1,500.00 = 150000). Never Float.
 //   - Trip-level records point to a Membership (not a User), so a person's
 //     link to a trip is always checked through one table.
@@ -12,8 +14,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // Supabase transaction pooler (port 6543): used by the running app
+  directUrl = env("DIRECT_URL")   // Supabase session pooler (port 5432): used by migrations
 }
 
 // ---------------------------------------------------------------------------

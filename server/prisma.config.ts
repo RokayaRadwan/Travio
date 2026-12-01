@@ -10,7 +10,9 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   engine: "classic",
+  // The Prisma CLI (migrate, seed tooling) connects through the session
+  // pooler; the app itself uses DATABASE_URL from schema.prisma.
   datasource: {
-    url: env("DATABASE_URL"),
+    url: env("DIRECT_URL"),
   },
 });
