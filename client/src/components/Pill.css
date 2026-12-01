@@ -12,6 +12,7 @@
 }
 .pill--ink { background: var(--ink); color: #FFFFFF; }
 .pill--white { background: #FFFFFF; color: var(--ink); }
+.pill--grey { background: var(--bg); color: var(--muted); }
 .pill--teal { background: var(--teal-soft); color: var(--teal-text); }
 .pill--warn { background: var(--warn-soft); color: var(--warn-text); }
 /* White on coral is only 3.4:1, so the count text is bold and kept to numbers. */

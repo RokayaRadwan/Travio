@@ -30,38 +30,39 @@
 /* Body */
 .trip-body { padding-top: 20px; padding-bottom: 64px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 .trip-main { flex: 999 1 560px; min-width: 0; }
-.trip-main__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
-.trip-main__count { font-size: 13px; color: var(--subtle); }
-.trip-main .alert { margin-bottom: 12px; }
-.trip-members { list-style: none; margin: 0; padding: 0; }
-.trip-member { display: flex; align-items: center; gap: 12px 16px; padding: 14px 0; border-top: 1px solid #EEF2F1; }
-.trip-member:first-child { border-top: 0; }
+.trip-panel__head { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
+.trip-panel__title { font-size: 26px; letter-spacing: -0.02em; }
+.trip-panel__hint { margin-top: 6px; font-size: 13px; color: var(--subtle); }
+
+/* Members */
+.trip-members { list-style: none; margin: 18px 0 0; padding: 0; font-size: 15px; }
+.trip-member { display: flex; align-items: center; gap: 12px 14px; padding: 14px 0; border-top: 1px solid #EEF2F1; }
 .trip-member__who { flex: 1 1 0; min-width: 0; }
-.trip-member > .pill, .trip-member > .btn { flex: none; }
-.trip-member__name { font-weight: 600; }
-.trip-member__email { font-size: 13px; color: var(--subtle); overflow-wrap: anywhere; }
-.trip-member__role { border: 1.5px solid var(--line); }
-
-.trip-side { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
-
-/* Invite card */
-.trip-invite { padding: 24px; }
-.trip-invite__text { margin-top: 8px; font-size: 14px; color: var(--muted); line-height: 1.5; }
-.trip-invite__form { display: flex; flex-direction: column; gap: 16px; }
-.trip-invite__box {
-  margin-top: 14px;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  border: 1.5px dashed var(--line-strong);
-  border-radius: 14px;
-  padding: 6px 6px 6px 14px;
+.trip-member__name { overflow-wrap: anywhere; }
+.trip-member__you { color: var(--subtle); }
+.trip-member__meta { font-size: 13px; color: var(--subtle); }
+.trip-member > .pill { flex: none; }
+.trip-member__remove {
+  flex: none;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--coral-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
 }
-.trip-invite__link { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: all; }
-.trip-invite__box .btn { border-radius: 10px; min-height: 40px; }
-.trip-invite__hint { margin-top: 10px; font-size: 13px; color: var(--subtle); line-height: 1.5; }
-.trip-invite__again {
-  margin-top: 12px;
+.trip-member__remove:hover { text-decoration: underline; }
+.trip-member--pending { color: var(--subtle); }
+.trip-member__pending-icon { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1.5px dashed var(--line-strong); display: grid; place-items: center; }
+
+/* Side column */
+.trip-side { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.trip-side-card { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+.trip-side-card__text { font-size: 14px; color: var(--muted); line-height: 1.5; margin-top: -6px; }
+.trip-side-card__more {
+  align-self: flex-start;
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -72,7 +73,6 @@
   text-decoration: underline;
   cursor: pointer;
 }
-.trip-invite__error { margin-top: 14px; }
 
 /* Load error */
 .trip-message { padding-top: 48px; max-width: 640px; }

@@ -1,0 +1,22 @@
+.copy-link {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 14px;
+  padding: 6px 6px 6px 14px;
+}
+.copy-link__text {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  padding: 8px 0;
+}
+.copy-link__text:focus { outline: none; }
+.copy-link:focus-within { outline: 2px solid var(--teal); outline-offset: 1px; }
+.copy-link__btn.btn { border-radius: 10px; min-height: 40px; flex: none; }

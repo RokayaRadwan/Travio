@@ -1,91 +1,91 @@
-// Trip page (Trip.dc.html): header band, members (UC-12 remove member) and
-// the organizer's invite link card (UC-09). Itinerary, Expenses, Votes and Map
-// tabs stay disabled until Jana's and Rokaya's routes exist.
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+// Trip page (Trip.dc.html): header band, tabs, members (UC-12 remove member)
+// and the organizer's invite link card and dialog (UC-09).
+// Tabs without a backend yet are disabled with a "Coming soon" tooltip, and
+// the Budget and Balances cards are hidden until Rokaya's routes exist.
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
+import { useAuth } from "../authContext";
 import AppHeader from "../components/AppHeader.jsx";
 import { Avatar, AvatarStack } from "../components/Avatar.jsx";
 import { Button } from "../components/Button.jsx";
 import Card from "../components/Card.jsx";
-import Field from "../components/Field.jsx";
+import ConfirmDialog from "../components/ConfirmDialog.jsx";
+import CopyLink from "../components/CopyLink.jsx";
 import Icon from "../components/Icon.jsx";
+import InviteDialog from "../components/InviteDialog.jsx";
 import Pill from "../components/Pill.jsx";
 import Tabs from "../components/Tabs.jsx";
 import { bandFor } from "../lib/bands.jsx";
 import { cityCode, formatRange } from "../lib/format";
+import { useToast } from "../lib/toastContext";
 import useTitle from "../lib/useTitle";
 import "./Trip.css";
 
 const TABS = [
   { id: "itinerary", label: "Itinerary", soon: true },
+  { id: "decisions", label: "Decisions", soon: true },
   { id: "expenses", label: "Expenses", soon: true },
-  { id: "votes", label: "Votes", soon: true },
-  { id: "map", label: "Map", soon: true },
+  { id: "documents", label: "Documents", soon: true },
   { id: "members", label: "Members" },
 ];
 
-function InviteCard({ invite, busy, error, onCreate, onReset, headingRef }) {
-  const [email, setEmail] = useState("");
-  const [copied, setCopied] = useState(false);
-  const [copyFailed, setCopyFailed] = useState(false);
+const shortDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const weekdayDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(invite.link);
-      setCopied(true);
-      setCopyFailed(false);
-    } catch {
-      setCopyFailed(true);
-    }
-  }
-
-  function submit(e) {
-    e.preventDefault();
-    setCopied(false);
-    onCreate(email.trim() || undefined).then((ok) => ok && setEmail(""));
-  }
-
+function MembersPanel({ trip, invites, isOrganizer, meId, onInvite, onRemove }) {
   return (
-    <Card className="trip-invite" aria-labelledby="invite-title">
-      <h2 id="invite-title" className="trip-card-title" tabIndex={-1} ref={headingRef}>Invite link</h2>
-
-      {invite ? (
-        <>
-          <p className="trip-invite__text">
-            Send it to one person. It works once and expires on {new Date(invite.expiresAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}.
-          </p>
-          <div className="trip-invite__box">
-            <span className="trip-invite__link" title={invite.link}>{invite.link.replace(/^https?:\/\//, "")}</span>
-            <Button size="sm" onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
-          </div>
-          <p className="sr-only" aria-live="polite">{copied ? "Invite link copied" : ""}</p>
-          {copyFailed && <p className="trip-invite__hint">Couldn't copy automatically. Select the link above and copy it.</p>}
-          {invite.email && <p className="trip-invite__hint">Noted for {invite.email}. Email sending isn't built yet, so send the link yourself.</p>}
-          <button type="button" className="trip-invite__again" onClick={() => { setCopied(false); onReset(); }}>Create another link</button>
-        </>
-      ) : (
-        <form className="trip-invite__form" onSubmit={submit} noValidate>
-          <p className="trip-invite__text">Each link works once and expires after 7 days. Send it to one person.</p>
-          <Field id="invite-email" label="Their email (optional)" type="email" placeholder="friend@example.com"
-            value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
-          <Button type="submit" block disabled={busy}>{busy ? "Creating…" : "Create invite link"}</Button>
-        </form>
-      )}
-      {error && <p className="alert trip-invite__error" role="alert">{error}</p>}
-    </Card>
+    <>
+      <div className="trip-panel__head">
+        <h2 className="trip-panel__title">Members · {trip.members.length}</h2>
+        {isOrganizer && <Button onClick={onInvite}><Icon name="link" size={16} strokeWidth={2} />Invite people</Button>}
+      </div>
+      <ul className="trip-members">
+        {trip.members.map((m, i) => (
+          <li key={m.membershipId} className="trip-member">
+            <Avatar name={m.name} index={i} size={40} label={false} />
+            <div className="trip-member__who">
+              <div className="trip-member__name">
+                <b>{m.name}</b>{m.userId === meId && <span className="trip-member__you"> (you)</span>}
+              </div>
+              <div className="trip-member__meta">Joined {shortDate(m.joinedAt)}</div>
+            </div>
+            {m.role === "organizer" ? <Pill>Organizer</Pill> : <Pill tone="grey">Participant</Pill>}
+            {isOrganizer && m.role !== "organizer" && (
+              <button type="button" className="trip-member__remove" onClick={() => onRemove(m)} aria-label={`Remove ${m.name} from the trip`}>
+                Remove
+              </button>
+            )}
+          </li>
+        ))}
+        {invites?.map((inv) => (
+          <li key={`inv-${inv.id}`} className="trip-member trip-member--pending">
+            <span className="trip-member__pending-icon" aria-hidden="true"><Icon name="mail" size={16} strokeWidth={2} /></span>
+            <div className="trip-member__who">
+              <div className="trip-member__name">{inv.email || "Invite link (not used yet)"}</div>
+              <div className="trip-member__meta">Invited · expires {weekdayDate(inv.expiresAt)}</div>
+            </div>
+            <Pill tone="warn">Pending</Pill>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
 export default function Trip() {
   const { tripId } = useParams();
+  const [params, setParams] = useSearchParams();
+  const { user } = useAuth();
+  const toast = useToast();
   const [trip, setTrip] = useState(null);
   const [loadError, setLoadError] = useState("");
-  const [memberError, setMemberError] = useState("");
-  const [invite, setInvite] = useState(null);
-  const [inviteBusy, setInviteBusy] = useState(false);
-  const [inviteError, setInviteError] = useState("");
-  const inviteHeading = useRef(null);
+  const [invites, setInvites] = useState(null); // organizer only: pending invitations
+  // Coming from "Create trip and invite people" (?invite=1): start with the Invite dialog open.
+  const [inviteOpen, setInviteOpen] = useState(() => params.get("invite") === "1");
+  const [removing, setRemoving] = useState(null); // member awaiting confirmation
+  const [removeBusy, setRemoveBusy] = useState(false);
+  const [removeError, setRemoveError] = useState("");
   useTitle(trip?.name || "Trip");
 
   const load = useCallback(() => {
@@ -94,36 +94,30 @@ export default function Trip() {
 
   useEffect(load, [load]);
 
-  async function createInvite(email) {
-    setInviteError("");
-    setInviteBusy(true);
-    try {
-      const { invitation } = await api(`/trips/${tripId}/invitations`, { method: "POST", body: { email } });
-      setInvite(invitation);
-      return true;
-    } catch (err) {
-      setInviteError(err.message);
-      return false;
-    } finally {
-      setInviteBusy(false);
-    }
-  }
+  const isOrganizer = trip?.role === "organizer";
 
-  // Header "Invite" button: make a link (if there isn't one) and move focus to the card.
-  async function inviteFromHeader() {
-    if (!invite) await createInvite();
-    inviteHeading.current?.focus();
-    inviteHeading.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }
+  useEffect(() => {
+    if (!isOrganizer) return;
+    api(`/trips/${tripId}/invitations`).then((data) => setInvites(data.invitations)).catch(() => setInvites([]));
+  }, [isOrganizer, tripId]);
 
-  async function removeMember(member) {
-    if (!window.confirm(`Remove ${member.name} from this trip?`)) return;
-    setMemberError("");
+  // Drop ?invite=1 from the address so a reload doesn't reopen the dialog.
+  useEffect(() => {
+    if (params.get("invite")) setParams({}, { replace: true });
+  }, [params, setParams]);
+
+  async function confirmRemove() {
+    setRemoveBusy(true);
+    setRemoveError("");
     try {
-      await api(`/trips/${tripId}/members/${member.membershipId}`, { method: "DELETE" });
+      await api(`/trips/${tripId}/members/${removing.membershipId}`, { method: "DELETE" });
+      toast(`${removing.name} was removed from the trip`);
+      setRemoving(null);
       load();
     } catch (err) {
-      setMemberError(err.message);
+      setRemoveError(err.message);
+    } finally {
+      setRemoveBusy(false);
     }
   }
 
@@ -145,8 +139,8 @@ export default function Trip() {
     return <><AppHeader back={{ to: "/", label: "My trips" }} /><p className="page-loading">Loading trip…</p></>;
   }
 
-  const isOrganizer = trip.role === "organizer";
   const band = bandFor(trip.id);
+  const latestInvite = invites?.[0];
 
   return (
     <>
@@ -173,8 +167,9 @@ export default function Trip() {
             <div className="trip-band__people">
               <AvatarStack names={trip.members.map((m) => m.name)} ring={band.tint} />
               {isOrganizer && (
-                <Button onClick={inviteFromHeader} disabled={inviteBusy}><Icon name="link" size={16} strokeWidth={2} />Invite</Button>
+                <Button onClick={() => setInviteOpen(true)}><Icon name="link" size={16} strokeWidth={2} />Invite</Button>
               )}
+              {/* Edit trip details (UC-11) is Later, so its pencil button isn't shown yet. */}
             </div>
           </div>
 
@@ -185,45 +180,53 @@ export default function Trip() {
 
         <section className="trip-wrap trip-body">
           <Card className="trip-main" id="trip-panel" role="tabpanel" aria-labelledby="trip-members">
-            <div className="trip-main__head">
-              <h2 className="trip-card-title">Members</h2>
-              <span className="trip-main__count">{trip.members.length} {trip.members.length === 1 ? "person" : "people"}</span>
-            </div>
-            {memberError && <p className="alert" role="alert">{memberError}</p>}
-            <ul className="trip-members">
-              {trip.members.map((m, i) => (
-                <li key={m.membershipId} className="trip-member">
-                  <Avatar name={m.name} index={i} size={40} label={false} />
-                  <div className="trip-member__who">
-                    <div className="trip-member__name">{m.name}</div>
-                    <div className="trip-member__email">{m.email}</div>
-                  </div>
-                  {m.role === "organizer" ? (
-                    <Pill>Organizer</Pill>
-                  ) : isOrganizer ? (
-                    <Button variant="outline" size="sm" onClick={() => removeMember(m)} aria-label={`Remove ${m.name} from the trip`}>Remove</Button>
-                  ) : (
-                    <Pill tone="white" className="trip-member__role">Participant</Pill>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <MembersPanel
+              trip={trip}
+              invites={invites}
+              isOrganizer={isOrganizer}
+              meId={user?.id}
+              onInvite={() => setInviteOpen(true)}
+              onRemove={(m) => { setRemoveError(""); setRemoving(m); }}
+            />
           </Card>
 
           {isOrganizer && (
             <aside className="trip-side">
-              <InviteCard
-                invite={invite}
-                busy={inviteBusy}
-                error={inviteError}
-                onCreate={createInvite}
-                onReset={() => { setInvite(null); setInviteError(""); }}
-                headingRef={inviteHeading}
-              />
+              <Card className="trip-side-card">
+                <h2 className="trip-card-title">Invite link</h2>
+                <p className="trip-side-card__text">Each link works for one person and expires after 7 days.</p>
+                {latestInvite ? (
+                  <>
+                    <CopyLink link={latestInvite.link} />
+                    <button type="button" className="trip-side-card__more" onClick={() => setInviteOpen(true)}>
+                      Manage invitations{invites.length > 1 ? ` (${invites.length} pending)` : ""}
+                    </button>
+                  </>
+                ) : (
+                  <Button block onClick={() => setInviteOpen(true)}>Create invite link</Button>
+                )}
+              </Card>
             </aside>
           )}
         </section>
       </main>
+
+      {inviteOpen && isOrganizer && (
+        <InviteDialog tripId={trip.id} invites={invites} onInvitesChange={setInvites} onClose={() => setInviteOpen(false)} />
+      )}
+      {removing && (
+        <ConfirmDialog
+          icon="userMinus"
+          title={`Remove ${removing.name} from the trip?`}
+          confirmLabel={`Remove ${removing.name.split(" ")[0]}`}
+          onConfirm={confirmRemove}
+          onCancel={() => setRemoving(null)}
+          busy={removeBusy}
+          error={removeError}
+        >
+          They'll lose access to the trip straight away. You can invite them again later.
+        </ConfirmDialog>
+      )}
     </>
   );
 }

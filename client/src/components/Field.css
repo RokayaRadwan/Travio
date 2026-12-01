@@ -13,6 +13,9 @@
 .field__input::placeholder { color: var(--subtle); opacity: 1; }
 .field__input:focus { outline: 2px solid var(--teal); outline-offset: 1px; }
 .field__input[aria-invalid="true"] { border-color: var(--coral-text); }
+.field__control { position: relative; }
+.field__icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); display: flex; color: var(--subtle); pointer-events: none; }
+.field__input--icon { padding-left: 42px; }
 textarea.field__input { resize: vertical; min-height: 96px; line-height: 1.5; }
 .field__hint { font-size: 13px; color: var(--subtle); }
 .field__error { font-size: 14px; font-weight: 500; color: var(--coral-text); }

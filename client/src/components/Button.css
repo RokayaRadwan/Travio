@@ -34,6 +34,11 @@
 .btn--ghost { background: transparent; }
 .btn--ghost:hover { background: rgba(16, 37, 43, .06); }
 
+/* White outline on dark panels (Join). */
+.btn--light, .btn--light:hover { color: #FFFFFF; }
+.btn--light { background: transparent; border-color: #FFFFFF; }
+.btn--light:hover { background: rgba(255, 255, 255, .1); }
+
 /* Destructive confirm: coral-text keeps white text above 4.5:1. */
 .btn--danger, .btn--danger:hover { color: #FFFFFF; }
 .btn--danger { background: var(--coral-text); }
