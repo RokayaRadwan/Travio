@@ -5,6 +5,7 @@ import { useAuth } from "../authContext";
 import AuthLayout from "../components/AuthLayout.jsx";
 import { Button } from "../components/Button.jsx";
 import Field from "../components/Field.jsx";
+import useInviteTrip from "../lib/useInviteTrip";
 import useTitle from "../lib/useTitle";
 
 export default function Register() {
@@ -13,6 +14,7 @@ export default function Register() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = params.get("next") || "/";
+  const joiningTrip = useInviteTrip(next);
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [error, setError] = useState("");
   const [fields, setFields] = useState({});
@@ -39,9 +41,9 @@ export default function Register() {
   }
 
   return (
-    <AuthLayout mode="register" next={next} title="Create your account" subtitle="Plan trips and split costs with your group.">
+    <AuthLayout mode="register" next={next} chip={joiningTrip && `You're joining “${joiningTrip}”`} title="Create your account" subtitle="Plan trips and split costs with your group.">
       <form onSubmit={handleSubmit} className="auth__form" noValidate>
-        <Field id="name" label="Name" value={form.name} onChange={update("name")} autoComplete="name" error={fields.name} />
+        <Field id="name" label="Full name" placeholder="e.g. Nour Kamal" value={form.name} onChange={update("name")} autoComplete="name" error={fields.name} />
         <Field id="email" label="Email" type="email" placeholder="you@example.com" value={form.email}
           onChange={update("email")} autoComplete="email" error={fields.email} />
         <Field id="password" label="Password" type="password" value={form.password} onChange={update("password")}

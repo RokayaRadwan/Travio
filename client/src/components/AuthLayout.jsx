@@ -5,7 +5,7 @@ import "./AuthLayout.css";
 
 // Split layout from Login.dc.html: ink postcard panel + form column.
 // The segmented control switches between /login and /register and keeps ?next=.
-export default function AuthLayout({ mode, next, title, subtitle, children }) {
+export default function AuthLayout({ mode, next, title, subtitle, chip, children }) {
   const query = next && next !== "/" ? `?next=${encodeURIComponent(next)}` : "";
 
   return (
@@ -50,7 +50,13 @@ export default function AuthLayout({ mode, next, title, subtitle, children }) {
             <Link to={`/register${query}`} className="auth__switch-link" aria-current={mode === "register" ? "page" : undefined}>Create account</Link>
           </nav>
 
-          <h1 className="auth__title">{title}</h1>
+          {chip && (
+            <div className="auth__chip">
+              <Icon name="link" size={14} strokeWidth={2} />
+              {chip}
+            </div>
+          )}
+          <h1 className={`auth__title${chip ? " auth__title--after-chip" : ""}`}>{title}</h1>
           <p className="auth__subtitle">{subtitle}</p>
 
           {children}

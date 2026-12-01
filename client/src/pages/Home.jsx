@@ -101,7 +101,17 @@ export default function Home() {
             <div className="home-main__hello">{greeting()}, {firstName(user.name)}</div>
             <h1 className="home-main__title">My trips</h1>
           </div>
-          <ButtonLink to="/trips/new"><Icon name="plus" size={18} strokeWidth={2} />New trip</ButtonLink>
+          <div className="home-main__actions">
+            {trips && trips.length > 0 && (
+              <label className="home-search">
+                <Icon name="search" size={18} strokeWidth={2} />
+                <span className="sr-only">Search trips</span>
+                <input type="search" placeholder="Search trips or destinations" value={query} onChange={(e) => setQuery(e.target.value)} />
+              </label>
+            )}
+            {/* The notifications bell (UC-07) is Later, so it isn't shown yet. */}
+            <ButtonLink to="/trips/new"><Icon name="plus" size={18} strokeWidth={2} />New trip</ButtonLink>
+          </div>
         </div>
 
         {error && <p className="alert home-main__alert" role="alert">{error}</p>}
@@ -127,11 +137,6 @@ export default function Home() {
                   ]}
                 />
               </div>
-              <label className="home-search">
-                <Icon name="search" size={18} />
-                <span className="sr-only">Search trips</span>
-                <input type="search" placeholder="Search by name or destination" value={query} onChange={(e) => setQuery(e.target.value)} />
-              </label>
             </div>
 
             <section id="trips-panel" role="tabpanel" aria-labelledby={`trips-${tab}`}>

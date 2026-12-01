@@ -5,6 +5,7 @@ import { useAuth } from "../authContext";
 import AuthLayout from "../components/AuthLayout.jsx";
 import { Button } from "../components/Button.jsx";
 import Field from "../components/Field.jsx";
+import useInviteTrip from "../lib/useInviteTrip";
 import useTitle from "../lib/useTitle";
 
 export default function Login() {
@@ -13,6 +14,7 @@ export default function Login() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = params.get("next") || "/";
+  const joiningTrip = useInviteTrip(next);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -35,7 +37,7 @@ export default function Login() {
   }
 
   return (
-    <AuthLayout mode="login" next={next} title="Welcome back" subtitle="Good to see you. Where to next?">
+    <AuthLayout mode="login" next={next} chip={joiningTrip && `You're joining “${joiningTrip}”`} title="Welcome back" subtitle="Good to see you. Where to next?">
       <form onSubmit={handleSubmit} className="auth__form">
         <Field id="email" label="Email" type="email" placeholder="you@example.com" value={email}
           onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />

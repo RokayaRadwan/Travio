@@ -141,9 +141,9 @@ export default function Landing() {
             <article className="landing-feature">
               <div className="landing-feature__kicker mono-label">01 · Itinerary</div>
               <h3 className="landing-feature__title">A day-by-day plan that catches clashes</h3>
-              <p className="landing-feature__text">Add activities with times, places and estimated costs. If two of them overlap, Travio warns you before you double-book the afternoon.</p>
+              <p className="landing-feature__text">Add activities with times, places, notes and links. If two of them overlap, Travio warns you before you double-book the afternoon, and anyone can propose an idea for the group to vote on.</p>
               <div className="landing-feature__demo">
-                <div className="landing-row"><span className="landing-row__time">10:00</span><span className="landing-row__name">Bibliotheca Alexandrina</span><span className="landing-row__end">EGP 140</span></div>
+                <div className="landing-row"><span className="landing-row__time">10:00</span><span className="landing-row__name">Bibliotheca Alexandrina</span><span className="landing-row__end">2 h 30 min</span></div>
                 <div className="landing-row landing-row--clash"><span className="landing-row__time">14:00</span><span className="landing-row__name">Qaitbay Citadel</span><span className="landing-row__warn">Overlaps</span></div>
                 <div className="landing-row landing-row--clash"><span className="landing-row__time">14:30</span><span className="landing-row__name">Fish market lunch</span><span className="landing-row__warn">Overlaps</span></div>
               </div>
