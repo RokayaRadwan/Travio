@@ -43,9 +43,11 @@ export function cityCode(destination = "") {
   return destination.replace(/[^\p{L}]/gu, "").slice(0, 3).toUpperCase() || "TRP";
 }
 
-// Stable 0..(n-1) pick from a trip id, so a trip keeps its colours.
+// Stable 0..(n-1) pick from a trip id, so a trip keeps its colours. A plain
+// modulo cycles evenly through the options for consecutive ids.
 export function pickFromId(id, n) {
-  return (Math.imul(Number(id) || 0, 2654435761) >>> 0) % n;
+  const k = Math.trunc(Number(id) || 0);
+  return ((k % n) + n) % n;
 }
 
 export function initials(name = "") {

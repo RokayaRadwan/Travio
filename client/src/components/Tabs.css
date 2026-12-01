@@ -40,4 +40,4 @@
 
 /* Outlined variant (trip filters on My trips). */
 .tabs--outlined .tabs__tab { font-size: 14px; border-color: var(--line-strong); color: var(--ink); }
-.tabs--outlined .tabs__tab--active { border-color: var(--ink); }
+.tabs--outlined .tabs__tab--active, .tabs--outlined .tabs__tab--active:hover { border-color: var(--ink); color: #FFFFFF; }

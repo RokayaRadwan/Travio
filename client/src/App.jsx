@@ -38,7 +38,7 @@ const legacy = (page) => <><LegacyHeader />{page}</>;
 function HomeOrLanding() {
   const { user, loading } = useAuth();
   if (loading) return <p className="page-loading">Loading…</p>;
-  return user ? legacy(<Home />) : <Landing />;
+  return user ? <Home /> : <Landing />;
 }
 
 export default function App() {
