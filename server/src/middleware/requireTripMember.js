@@ -1,11 +1,12 @@
 const prisma = require("../db");
+const { parseId } = require("../lib/validate");
 
 // Use on any route with :tripId. Lets the request through only if the
 // logged-in user is a member of that trip, and sets req.membership.
 // Non-members get 404 (not 403) so trip IDs can't be probed.
 async function requireTripMember(req, res, next) {
-  const tripId = Number(req.params.tripId);
-  if (!Number.isInteger(tripId) || tripId <= 0) {
+  const tripId = parseId(req.params.tripId);
+  if (!tripId) {
     return res.status(404).json({ error: "Trip not found" });
   }
 

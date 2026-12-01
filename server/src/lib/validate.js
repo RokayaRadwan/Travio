@@ -63,9 +63,20 @@ function invitationStatus(invitation, now = new Date()) {
   return "valid";
 }
 
+// Largest id the database's Int column can hold. Bigger values would make
+// Prisma throw (a 500), so they are treated as "not found" instead.
+const MAX_ID = 2147483647;
+
+// Parses a route id like "12". Returns a positive Int or null.
+function parseId(value) {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 && id <= MAX_ID ? id : null;
+}
+
 module.exports = {
   normalizeEmail,
   parseDate,
+  parseId,
   validateRegistration,
   validateTrip,
   invitationStatus,

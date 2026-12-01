@@ -4,7 +4,7 @@ const crypto = require("crypto");
 const prisma = require("../db");
 const requireAuth = require("../middleware/requireAuth");
 const { requireTripMember, requireOrganizer } = require("../middleware/requireTripMember");
-const { validateTrip, normalizeEmail, EMAIL_RE } = require("../lib/validate");
+const { validateTrip, normalizeEmail, parseId, EMAIL_RE } = require("../lib/validate");
 
 const router = express.Router();
 const INVITE_DAYS = 7;
@@ -116,8 +116,8 @@ router.post("/:tripId/invitations", requireTripMember, requireOrganizer, async (
 
 // UC-12: organizer removes a participant. The organizer can't be removed.
 router.delete("/:tripId/members/:membershipId", requireTripMember, requireOrganizer, async (req, res) => {
-  const membershipId = Number(req.params.membershipId);
-  const target = Number.isInteger(membershipId)
+  const membershipId = parseId(req.params.membershipId);
+  const target = membershipId
     ? await prisma.membership.findUnique({ where: { id: membershipId } })
     : null;
 

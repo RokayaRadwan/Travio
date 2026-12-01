@@ -14,19 +14,28 @@ router.post("/register", async (req, res) => {
   const { data, errors } = validateRegistration(req.body);
   if (errors) return res.status(400).json({ error: "Please fix the highlighted fields", fields: errors });
 
-  const existing = await prisma.user.findUnique({ where: { email: data.email } });
-  if (existing) {
-    return res.status(409).json({
+  const emailTaken = () =>
+    res.status(409).json({
       error: "An account with this email already exists",
       fields: { email: "This email is already registered. Log in instead." },
     });
-  }
+
+  const existing = await prisma.user.findUnique({ where: { email: data.email } });
+  if (existing) return emailTaken();
 
   const passwordHash = await bcrypt.hash(data.password, BCRYPT_ROUNDS);
-  const user = await prisma.user.create({
-    data: { name: data.name, email: data.email, passwordHash },
-    select: publicUser,
-  });
+  let user;
+  try {
+    user = await prisma.user.create({
+      data: { name: data.name, email: data.email, passwordHash },
+      select: publicUser,
+    });
+  } catch (err) {
+    // Two sign-ups with the same email at the same moment: both pass the
+    // check above, and the unique index rejects the second (Prisma P2002).
+    if (err.code === "P2002") return emailTaken();
+    throw err;
+  }
 
   startSession(res, user.id);
   res.status(201).json({ user });

@@ -101,7 +101,7 @@ Non-members get 404, non-organizers get 403. Money is always an `Int` in piastre
 | Use case | Status |
 |---|---|
 | UC-01 Register account | Working (no verification email yet) |
-| UC-02 Log in | Working (2FA, lockout, Remember me: not started) |
+| UC-02 Log in | Working (2FA and lockout: not started; every session lasts 7 days) |
 | UC-04 Log out | Working |
 | UC-06 View my trips | Working |
 | UC-08 Create trip | Working |

@@ -1,6 +1,14 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { validateRegistration, validateTrip, invitationStatus, parseDate } = require("../src/lib/validate");
+const { validateRegistration, validateTrip, invitationStatus, parseDate, parseId } = require("../src/lib/validate");
+
+test("ids: only positive Ints the database can hold", () => {
+  assert.equal(parseId("12"), 12);
+  assert.equal(parseId("2147483647"), 2147483647);
+  assert.equal(parseId("2147483648"), null);
+  assert.equal(parseId("99999999999999999999"), null);
+  for (const bad of ["0", "-1", "1.5", "abc", "", undefined]) assert.equal(parseId(bad), null);
+});
 
 test("registration: trims name and lower-cases email", () => {
   const { data } = validateRegistration({ name: "  Fouad ", email: " Fouad@Example.COM ", password: "longenough" });
