@@ -34,5 +34,18 @@
 .btn--ghost { background: transparent; }
 .btn--ghost:hover { background: rgba(16, 37, 43, .06); }
 
+/* Destructive confirm: coral-text keeps white text above 4.5:1. */
+.btn--danger, .btn--danger:hover { color: #FFFFFF; }
+.btn--danger { background: var(--coral-text); }
+.btn--danger:hover { background: #962F11; }
+
+/* Approve / Reject on proposals. */
+.btn--teal, .btn--teal:hover { color: var(--teal-text); }
+.btn--teal { background: var(--surface); border-color: var(--teal); }
+.btn--teal:hover { background: var(--teal-soft); }
+.btn--coral, .btn--coral:hover { color: var(--coral-text); }
+.btn--coral { background: var(--surface); border-color: var(--coral-text); }
+.btn--coral:hover { background: var(--coral-soft); }
+
 .btn:disabled, .btn[aria-disabled="true"] { opacity: .55; cursor: default; }
 .btn--sun:focus-visible, .on-dark .btn:focus-visible { outline-color: var(--sun); }
