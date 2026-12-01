@@ -1,0 +1,35 @@
+/* Travio design tokens (from travio-handoff/HANDOFF.md). */
+:root {
+  --bg: #F2F5F4;          /* page background */
+  --surface: #FFFFFF;     /* cards */
+  --ink: #10252B;         /* text, primary buttons, dark panels */
+  --ink-hover: #1D3A42;
+  --muted: #3D5257;       /* body copy on bg */
+  --subtle: #5B6E72;      /* meta text */
+  --line: #DCE4E2;        /* borders, dividers */
+  --line-strong: #C5D0CE; /* input borders, dashed tear lines */
+  --track: #E6ECEA;       /* progress-bar track */
+  --coral: #E8552F;       /* accent: large text and shapes only */
+  --coral-text: #B53A16;  /* coral used as small text */
+  --coral-soft: #FFF1EC;  /* conflict / error background */
+  --teal: #0F766E;        /* success, progress fill, focus ring */
+  --teal-soft: #D7F0EB;
+  --teal-text: #0B5A53;
+  --sun: #FFC857;         /* CTA on dark, avatar, highlights */
+  --sand: #FFE3B8;        /* hero/banner tint */
+  --sand-text: #5A4632;
+  --sky: #C9E8F5;
+  --peach: #FFB199;
+  --mint: #7FD1C4;
+  --periwinkle: #C9D6F5;
+  --warn-soft: #FFF1D6;
+  --warn-text: #7A5200;
+  --on-dark-muted: #B9C7C9;
+
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif; /* 500/700/800 */
+  --font-body: 'Inter', system-ui, sans-serif;                   /* 400/500/600 */
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;        /* 500 */
+
+  --r-sm: 12px; --r-md: 16px; --r-lg: 24px; --r-xl: 28px; --r-2xl: 36px; --r-pill: 999px;
+  --shadow-card: 0 30px 60px -20px rgba(16, 37, 43, .28);
+}

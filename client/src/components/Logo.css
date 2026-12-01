@@ -1,0 +1,18 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--ink);
+  border-radius: var(--r-sm);
+}
+.logo:hover { color: var(--ink); }
+.logo--inverse, .logo--inverse:hover { color: #FFFFFF; }
+.logo svg { flex: none; }
+.logo__word {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: calc(var(--logo-size, 36px) * 0.66);
+  letter-spacing: -0.02em;
+  line-height: 1;
+}

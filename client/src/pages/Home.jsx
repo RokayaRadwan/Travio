@@ -53,7 +53,7 @@ export default function Home() {
         <ul className="card-list">
           {shown.map((t) => (
             <li key={t.id}>
-              <Link to={`/trips/${t.id}`} className="card">
+              <Link to={`/trips/${t.id}`} className="legacy-card">
                 <strong>{t.name}</strong>
                 <span>{t.destination}</span>
                 <span className="muted">{formatDate(t.startDate)} – {formatDate(t.endDate)} · {t.memberCount} {t.memberCount === 1 ? "member" : "members"}</span>

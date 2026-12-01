@@ -1,0 +1,23 @@
+.app-header { background: var(--surface); border-bottom: 1px solid var(--line); }
+.app-header__inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 14px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+.app-header__left { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.app-header__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: none;
+}
+.app-header__back:hover { color: var(--ink); }
