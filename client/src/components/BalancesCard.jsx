@@ -1,40 +1,56 @@
 // Budget and Balances (SRS Figure 3.7) for the side column of the Expenses tab:
-// UC-25 View budget and balances, UC-28 Record repayment.
-// Reloads whenever `version` changes (after an expense is added or deleted).
-import { useCallback, useEffect, useState } from "react";
+// UC-25 View budget and balances, UC-26 Set budgets (organizer), UC-28 Record repayment.
+// Selecting a budget or a person filters the expense list (onFilter).
+// Reloads whenever `version` changes (after an expense is added, edited or deleted).
+import { useEffect, useState } from "react";
 import { api } from "../api";
 import { useToast } from "../lib/toastContext";
 import { categoryLabel, formatEGP } from "../lib/money";
+import BudgetDialog from "./BudgetDialog.jsx";
 import Card from "./Card.jsx";
 import "./Expenses.css";
 
 // The card contents, separate from loading so it's easy to test.
-export function BalancesView({ data, meMembershipId, recording, onRecord }) {
+export function BalancesView({ data, meMembershipId, isOrganizer, recording, onRecord, onFilter, onEditBudgets }) {
   const { balances, suggested, budgets } = data;
   return (
     <>
-      {budgets.length > 0 && (
+      {(budgets.length > 0 || isOrganizer) && (
         <Card className="trip-side-card">
-          <h2 className="trip-card-title">Budgets</h2>
-          <ul className="bal-budgets">
-            {budgets.map((b) => (
-              <li key={b.id} className={`bal-budget bal-budget--${b.level}`}>
-                <div className="bal-budget__row">
-                  <span>{categoryLabel(b.category)}</span>
-                  <span className="bal-budget__nums">{formatEGP(b.spent)} / {formatEGP(b.limitAmount)}</span>
-                </div>
-                <div className="bal-bar" role="progressbar" aria-valuenow={Math.min(b.percent, 100)} aria-valuemin={0} aria-valuemax={100}
-                  aria-label={`${categoryLabel(b.category)} budget used`}>
-                  <span className="bal-bar__fill" style={{ width: `${Math.min(b.percent, 100)}%` }} />
-                </div>
-                {b.level !== "ok" && (
-                  <p className="bal-budget__alert">
-                    ⚠︎ {b.level === "over" ? `Over budget (${b.percent}%)` : `Reached ${b.percent}% of its budget`}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
+          <div className="bal-head">
+            <h2 className="trip-card-title">Budgets</h2>
+            {isOrganizer && (
+              <button type="button" className="exp-link-btn" onClick={onEditBudgets}>
+                {budgets.length ? "Edit budgets" : "Set budgets"}
+              </button>
+            )}
+          </div>
+          {budgets.length === 0 ? (
+            <p className="trip-side-card__text">No budget limits yet.</p>
+          ) : (
+            <ul className="bal-budgets">
+              {budgets.map((b) => (
+                <li key={b.id} className={`bal-budget bal-budget--${b.level}`}>
+                  <button type="button" className="bal-click" onClick={() => onFilter?.(b.category ? { category: b.category } : {})}
+                    aria-label={`Show ${b.category ? categoryLabel(b.category) : "all"} expenses`}>
+                    <span className="bal-budget__row">
+                      <span>{categoryLabel(b.category)}</span>
+                      <span className="bal-budget__nums">{formatEGP(b.spent)} / {formatEGP(b.limitAmount)}</span>
+                    </span>
+                  </button>
+                  <div className="bal-bar" role="progressbar" aria-valuenow={Math.min(b.percent, 100)} aria-valuemin={0} aria-valuemax={100}
+                    aria-label={`${categoryLabel(b.category)} budget used`}>
+                    <span className="bal-bar__fill" style={{ width: `${Math.min(b.percent, 100)}%` }} />
+                  </div>
+                  {b.level !== "ok" && (
+                    <p className="bal-budget__alert">
+                      ⚠︎ {b.level === "over" ? `Over budget (${b.percent}%)` : `Reached ${b.percent}% of its budget`}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       )}
 
@@ -42,12 +58,15 @@ export function BalancesView({ data, meMembershipId, recording, onRecord }) {
         <h2 className="trip-card-title">Balances</h2>
         <ul className="bal-list">
           {balances.map((b) => (
-            <li key={b.membershipId} className="bal-row">
-              <span>{b.name}{b.membershipId === meMembershipId ? " (you)" : ""}</span>
-              <span className={`bal-amt ${b.balance > 0 ? "bal-amt--owed" : b.balance < 0 ? "bal-amt--owes" : ""}`}>
-                {b.balance > 0 ? "gets back " : b.balance < 0 ? "owes " : "settled"}
-                {b.balance !== 0 && formatEGP(Math.abs(b.balance))}
-              </span>
+            <li key={b.membershipId}>
+              <button type="button" className="bal-row bal-click" onClick={() => onFilter?.({ membershipId: b.membershipId })}
+                aria-label={`Show expenses paid or shared by ${b.name}`}>
+                <span>{b.name}{b.membershipId === meMembershipId ? " (you)" : ""}</span>
+                <span className={`bal-amt ${b.balance > 0 ? "bal-amt--owed" : b.balance < 0 ? "bal-amt--owes" : ""}`}>
+                  {b.balance > 0 ? "gets back " : b.balance < 0 ? "owes " : "settled"}
+                  {b.balance !== 0 && formatEGP(Math.abs(b.balance))}
+                </span>
+              </button>
             </li>
           ))}
         </ul>
@@ -77,17 +96,24 @@ export function BalancesView({ data, meMembershipId, recording, onRecord }) {
   );
 }
 
-export default function BalancesCard({ tripId, meMembershipId, version, onChanged }) {
+export default function BalancesCard({ tripId, meMembershipId, isOrganizer, version, onFilter }) {
   const toast = useToast();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [recording, setRecording] = useState(null);
+  const [editingBudgets, setEditingBudgets] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0); // bump to fetch again
 
-  const load = useCallback(() => {
-    api(`/trips/${tripId}/balances`).then(setData).catch((err) => setError(err.message));
-  }, [tripId]);
+  // Fetch when the trip changes, after expense changes (version) or a reload.
+  useEffect(() => {
+    let current = true;
+    api(`/trips/${tripId}/balances`)
+      .then((d) => { if (current) { setError(""); setData(d); } })
+      .catch((err) => { if (current) setError(err.message); });
+    return () => { current = false; };
+  }, [tripId, version, reloadKey]);
 
-  useEffect(load, [load, version]);
+  const reload = () => setReloadKey((k) => k + 1);
 
   async function record(t) {
     setRecording(`${t.fromId}-${t.toId}`);
@@ -95,8 +121,7 @@ export default function BalancesCard({ tripId, meMembershipId, version, onChange
     try {
       await api(`/trips/${tripId}/repayments`, { method: "POST", body: { fromId: t.fromId, toId: t.toId, amount: t.amount } });
       toast(`Recorded: ${t.fromName} paid ${t.toName} ${formatEGP(t.amount)}`);
-      load();
-      onChanged?.();
+      reload();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -106,5 +131,14 @@ export default function BalancesCard({ tripId, meMembershipId, version, onChange
 
   if (error) return <Card className="trip-side-card"><p className="alert" role="alert">{error}</p></Card>;
   if (!data) return <Card className="trip-side-card"><p className="trip-side-card__text">Loading balances…</p></Card>;
-  return <BalancesView data={data} meMembershipId={meMembershipId} recording={recording} onRecord={record} />;
+  return (
+    <>
+      <BalancesView data={data} meMembershipId={meMembershipId} isOrganizer={isOrganizer} recording={recording}
+        onRecord={record} onFilter={onFilter} onEditBudgets={() => setEditingBudgets(true)} />
+      {editingBudgets && (
+        <BudgetDialog tripId={tripId} budgets={data.budgets} onClose={() => setEditingBudgets(false)}
+          onSaved={() => { setEditingBudgets(false); toast("Budgets saved"); reload(); }} />
+      )}
+    </>
+  );
 }

@@ -74,3 +74,17 @@
 .bal-budget--over .bal-bar__fill { background: #b42318; }
 .bal-budget__alert { margin: 6px 0 0; font-size: 0.85rem; color: #9a5b00; }
 .bal-budget--over .bal-budget__alert { color: #b42318; }
+
+/* ---------- Filters, edit actions, budget head, clickable rows ---------- */
+.exp-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 8px; }
+.exp-filters__select { width: auto; min-width: 160px; padding: 8px 10px; font-size: 0.9rem; }
+.exp-item__actions { display: flex; gap: 10px; }
+.bal-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.bal-click {
+  display: flex; width: 100%; background: none; border: 0; padding: 0; margin: 0;
+  font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.bal-click:hover > span:first-child, .bal-click:focus-visible > span:first-child { text-decoration: underline; }
+.bal-click .bal-budget__row { width: 100%; }
+.bal-list > li > .bal-row { padding: 8px 0; border-top: 1px solid rgba(16, 38, 43, 0.08); }
+.bal-note--top { margin: 0; }

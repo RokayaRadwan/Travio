@@ -1,26 +1,44 @@
-// UC-22 Add expense (SRS Figure 3.6). Records money one member spent for the
-// group and how it is shared: equally between the members ticked, or by custom
-// amounts that must add up to the total before the expense can be saved.
+// UC-22 Add expense (SRS Figure 3.6) and UC-23 Edit expense (pass `expense`).
+// Records money one member spent for the group and how it is shared: equally
+// between the members ticked, or by custom amounts that must add up to the total
+// before the expense can be saved.
 // The receipt photo (Figure 3.6) comes later, with the Documents tab.
 import { useId, useRef, useState } from "react";
 import { api } from "../api";
 import { Button } from "./Button.jsx";
 import Dialog, { DialogHeader } from "./Dialog.jsx";
-import { CATEGORIES, equalShares, formatEGP, toPiastres, todayInput } from "../lib/money";
+import { CATEGORIES, equalShares, formatEGP, toInput, toPiastres, todayInput } from "../lib/money";
 import "./Expenses.css";
 
-export default function AddExpenseDialog({ tripId, members, meMembershipId, onSaved, onClose }) {
+// When editing: was the expense split equally between the members who share it?
+// If so the form opens on "Equally" with them ticked, otherwise on "Custom amounts".
+function initialSplit(expense, members) {
+  const everyone = members.map((m) => m.membershipId);
+  if (!expense) return { split: "equal", included: everyone, custom: {} };
+  const shareOf = (id) => expense.shares.find((s) => s.membershipId === id)?.amount;
+  const ids = everyone.filter((id) => shareOf(id) !== undefined);
+  const expected = equalShares(expense.amount, ids.length);
+  const isEqual = ids.length === expense.shares.length && ids.every((id, i) => shareOf(id) === expected[i]);
+  if (isEqual) return { split: "equal", included: ids, custom: {} };
+  const custom = {};
+  for (const s of expense.shares) custom[s.membershipId] = toInput(s.amount);
+  return { split: "custom", included: everyone, custom };
+}
+
+export default function AddExpenseDialog({ tripId, members, meMembershipId, expense, onSaved, onClose }) {
   const titleId = useId();
   const saving = useRef(false);
-  const [description, setDescription] = useState("");
-  const [amountText, setAmountText] = useState("");
-  const [expenseDate, setExpenseDate] = useState(todayInput);
-  const [category, setCategory] = useState("food");
-  const [categoryNote, setCategoryNote] = useState(""); // what "Other" means
-  const [paidById, setPaidById] = useState(meMembershipId ?? members[0]?.membershipId);
-  const [split, setSplit] = useState("equal");
-  const [included, setIncluded] = useState(() => members.map((m) => m.membershipId)); // equal split
-  const [custom, setCustom] = useState({}); // membershipId -> text typed
+  const editing = Boolean(expense);
+  const [start] = useState(() => initialSplit(expense, members));
+  const [description, setDescription] = useState(expense?.description ?? "");
+  const [amountText, setAmountText] = useState(expense ? toInput(expense.amount) : "");
+  const [expenseDate, setExpenseDate] = useState(() => (expense ? expense.expenseDate.slice(0, 10) : todayInput()));
+  const [category, setCategory] = useState(expense?.category ?? "food");
+  const [categoryNote, setCategoryNote] = useState(expense?.categoryNote ?? ""); // what "Other" means
+  const [paidById, setPaidById] = useState(expense?.paidBy.membershipId ?? meMembershipId ?? members[0]?.membershipId);
+  const [split, setSplit] = useState(start.split);
+  const [included, setIncluded] = useState(start.included); // equal split
+  const [custom, setCustom] = useState(start.custom); // membershipId -> text typed
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [fields, setFields] = useState({});
@@ -71,8 +89,10 @@ export default function AddExpenseDialog({ tripId, members, meMembershipId, onSa
     setBusy(true);
     setError("");
     try {
-      const result = await api(`/trips/${tripId}/expenses`, { method: "POST", body });
-      onSaved(result);
+      const result = editing
+        ? await api(`/trips/${tripId}/expenses/${expense.id}`, { method: "PUT", body })
+        : await api(`/trips/${tripId}/expenses`, { method: "POST", body });
+      onSaved(result, editing);
     } catch (err) {
       setError(err.message);
       setFields(err.fields || {});
@@ -86,7 +106,7 @@ export default function AddExpenseDialog({ tripId, members, meMembershipId, onSa
 
   return (
     <Dialog labelledBy={titleId} onClose={onClose}>
-      <DialogHeader id={titleId} title="Add expense" onClose={onClose} />
+      <DialogHeader id={titleId} title={editing ? "Edit expense" : "Add expense"} onClose={onClose} />
 
       <form className="exp-form" onSubmit={save} noValidate>
         <label className="exp-field">
@@ -122,7 +142,7 @@ export default function AddExpenseDialog({ tripId, members, meMembershipId, onSa
               <>
                 <input className="exp-input" value={categoryNote} onChange={(e) => setCategoryNote(e.target.value)}
                   placeholder="What kind? e.g. Souvenirs" maxLength={40} aria-label="What kind of expense"
-                  aria-invalid={!!fields.categoryNote} autoFocus />
+                  aria-invalid={!!fields.categoryNote} autoFocus={!editing} />
                 {fieldError("categoryNote")}
               </>
             )}
@@ -194,7 +214,7 @@ export default function AddExpenseDialog({ tripId, members, meMembershipId, onSa
 
         <div className="exp-actions">
           <button type="button" className="exp-link-btn" onClick={onClose}>Cancel</button>
-          <Button onClick={save} disabled={busy}>{busy ? "Saving…" : "Save expense"}</Button>
+          <Button onClick={save} disabled={busy}>{busy ? "Saving…" : editing ? "Save changes" : "Save expense"}</Button>
         </div>
       </form>
     </Dialog>
