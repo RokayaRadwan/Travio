@@ -103,15 +103,39 @@ router.post("/:tripId/invitations", requireTripMember, requireOrganizer, async (
     },
   });
 
-  const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
-  res.status(201).json({
-    invitation: {
-      id: invitation.id,
-      email: invitation.email,
-      expiresAt: invitation.expiresAt,
-      link: `${clientUrl}/join/${invitation.token}`,
-    },
+  res.status(201).json({ invitation: publicInvitation(invitation) });
+});
+
+const joinLink = (token) => `${process.env.CLIENT_URL || "http://localhost:5173"}/join/${token}`;
+const publicInvitation = (inv) => ({
+  id: inv.id,
+  email: inv.email,
+  createdAt: inv.createdAt,
+  expiresAt: inv.expiresAt,
+  link: joinLink(inv.token),
+});
+
+// UC-09: the organizer's pending invitations (not accepted, declined or expired), newest first.
+router.get("/:tripId/invitations", requireTripMember, requireOrganizer, async (req, res) => {
+  const pending = await prisma.invitation.findMany({
+    where: { tripId: req.tripId, usedAt: null, declinedAt: null, expiresAt: { gt: new Date() } },
+    orderBy: { createdAt: "desc" },
   });
+  res.json({ invitations: pending.map(publicInvitation) });
+});
+
+// UC-09: the organizer cancels a pending invitation; its link stops working.
+router.delete("/:tripId/invitations/:invitationId", requireTripMember, requireOrganizer, async (req, res) => {
+  const invitationId = parseId(req.params.invitationId);
+  const invitation = invitationId ? await prisma.invitation.findUnique({ where: { id: invitationId } }) : null;
+  if (!invitation || invitation.tripId !== req.tripId) {
+    return res.status(404).json({ error: "Invitation not found" });
+  }
+  if (invitation.usedAt) {
+    return res.status(409).json({ error: "This invitation was already accepted" });
+  }
+  await prisma.invitation.delete({ where: { id: invitation.id } });
+  res.status(204).end();
 });
 
 // UC-12: organizer removes a participant. The organizer can't be removed.

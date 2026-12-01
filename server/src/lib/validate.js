@@ -56,9 +56,10 @@ function validateTrip(body = {}) {
     : { data: { name, destination, description, startDate, endDate } };
 }
 
-// "valid" | "used" | "expired" for an Invitation row.
+// "valid" | "used" | "declined" | "expired" for an Invitation row.
 function invitationStatus(invitation, now = new Date()) {
   if (invitation.usedAt) return "used";
+  if (invitation.declinedAt) return "declined";
   if (invitation.expiresAt <= now) return "expired";
   return "valid";
 }

@@ -45,4 +45,7 @@ test("invitation status: valid, used, expired", () => {
   assert.equal(invitationStatus({ usedAt: null, expiresAt: future }, now), "valid");
   assert.equal(invitationStatus({ usedAt: past, expiresAt: future }, now), "used");
   assert.equal(invitationStatus({ usedAt: null, expiresAt: past }, now), "expired");
+  assert.equal(invitationStatus({ usedAt: null, declinedAt: past, expiresAt: future }, now), "declined");
+  // A declined link reads as declined even after it would have expired.
+  assert.equal(invitationStatus({ usedAt: null, declinedAt: past, expiresAt: past }, now), "declined");
 });

@@ -114,6 +114,9 @@ Non-members get 404, non-organizers get 403. Money is always an `Int` in piastre
 | POST | /api/trips/:tripId/invitations | organizer | UC-09 |
 | GET | /api/invitations/:token | anyone | UC-10 |
 | POST | /api/invitations/:token/accept | logged in | UC-10 |
+| POST | /api/invitations/:token/decline | logged in | UC-10 |
+| GET | /api/trips/:tripId/invitations | organizer | UC-09 (pending list) |
+| DELETE | /api/trips/:tripId/invitations/:invitationId | organizer | UC-09 (cancel) |
 | DELETE | /api/trips/:tripId/members/:membershipId | organizer | UC-12 |
 
 ## Git workflow
@@ -133,6 +136,6 @@ Non-members get 404, non-organizers get 403. Money is always an `Int` in piastre
 | UC-06 View my trips | Working |
 | UC-08 Create trip | Working |
 | UC-09 Invite members | Partial — link works; email delivery not started |
-| UC-10 Respond to invitation | Partial — accept via link works; decline not started |
+| UC-10 Respond to invitation | Working — accept or decline via link |
 | UC-12 Remove member | Working |
 | UC-03, UC-05, UC-07, UC-11 | Not started (Later) |

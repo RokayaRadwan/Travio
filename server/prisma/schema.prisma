@@ -83,6 +83,7 @@ model Invitation {
   sentById     Int
   expiresAt    DateTime
   usedAt       DateTime? // set once the link is accepted (single use)
+  declinedAt   DateTime? // set if the invitee declines; the link then stops working
   acceptedById Int?
   createdAt    DateTime  @default(now())
 

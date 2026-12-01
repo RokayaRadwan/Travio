@@ -1,4 +1,4 @@
-// UC-10 Respond to invitation (accept via link).
+// UC-10 Respond to invitation: preview, accept (FR-14) and decline (FR-15) via the link.
 const express = require("express");
 const prisma = require("../db");
 const requireAuth = require("../middleware/requireAuth");
@@ -8,27 +8,36 @@ const router = express.Router();
 
 const STATUS_MESSAGES = {
   used: "This invite link has already been used. Ask the organizer for a new one.",
+  declined: "This invitation was declined. Ask the organizer for a new one if you change your mind.",
   expired: "This invite link has expired. Ask the organizer for a new one.",
 };
 
 // Public: lets a visitor see which trip the link is for before logging in.
+// Shows the member count, not member names, since anyone with the link can see it.
 router.get("/:token", async (req, res) => {
   const invitation = await prisma.invitation.findUnique({
     where: { token: req.params.token },
     include: {
-      trip: { select: { name: true, destination: true, startDate: true, endDate: true } },
+      trip: {
+        select: {
+          name: true, destination: true, startDate: true, endDate: true,
+          _count: { select: { memberships: true } },
+        },
+      },
       sentBy: { select: { name: true } },
     },
   });
   if (!invitation) return res.status(404).json({ error: "This invite link is not valid" });
 
   const status = invitationStatus(invitation);
+  const { _count, ...trip } = invitation.trip;
   res.json({
     invitation: {
       status,
       message: STATUS_MESSAGES[status] || null,
       invitedBy: invitation.sentBy.name,
-      trip: invitation.trip,
+      expiresAt: invitation.expiresAt,
+      trip: { ...trip, memberCount: _count.memberships },
     },
   });
 });
@@ -50,10 +59,10 @@ router.post("/:token/accept", requireAuth, async (req, res) => {
     const status = invitationStatus(invitation);
     if (status !== "valid") return { status: 410, body: { error: STATUS_MESSAGES[status] } };
 
-    // Claim the link only if nobody else has (guards against two people
-    // accepting the same link at the same moment).
+    // Claim the link only if nobody else has accepted or declined it (guards
+    // against two requests on the same link at the same moment).
     const claimed = await tx.invitation.updateMany({
-      where: { id: invitation.id, usedAt: null },
+      where: { id: invitation.id, usedAt: null, declinedAt: null },
       data: { usedAt: new Date(), acceptedById: req.user.id },
     });
     if (claimed.count !== 1) return { status: 410, body: { error: STATUS_MESSAGES.used } };
@@ -65,6 +74,22 @@ router.post("/:token/accept", requireAuth, async (req, res) => {
   });
 
   res.status(result.status).json(result.body);
+});
+
+// Logged in: decline the invitation (FR-15). The link stops working; no membership is added.
+router.post("/:token/decline", requireAuth, async (req, res) => {
+  const invitation = await prisma.invitation.findUnique({ where: { token: req.params.token } });
+  if (!invitation) return res.status(404).json({ error: "This invite link is not valid" });
+
+  const status = invitationStatus(invitation);
+  if (status !== "valid") return res.status(410).json({ error: STATUS_MESSAGES[status] });
+
+  const claimed = await prisma.invitation.updateMany({
+    where: { id: invitation.id, usedAt: null, declinedAt: null },
+    data: { declinedAt: new Date() },
+  });
+  if (claimed.count !== 1) return res.status(410).json({ error: STATUS_MESSAGES.used });
+  res.json({ declined: true });
 });
 
 module.exports = router;
