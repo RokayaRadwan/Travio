@@ -8,6 +8,7 @@ const tripRoutes = require("./routes/trips");
 const invitationRoutes = require("./routes/invitations");
 const activityRoutes = require("./routes/activities");
 const proposalRoutes = require("./routes/proposals");
+const expenseRoutes = require("./routes/expenses");
 
 const app = express();
 
@@ -21,7 +22,7 @@ app.use("/api/invitations", invitationRoutes);
 // Jana: /api/trips/:tripId/itinerary, /activities, /proposals and /api/activities/:id, /api/proposals/:id
 app.use("/api", activityRoutes);
 app.use("/api", proposalRoutes);
-// Rokaya: app.use("/api/trips/:tripId/expenses", expenseRoutes)     (Router({ mergeParams: true }))
+app.use("/api/trips/:tripId", expenseRoutes);
 
 app.use("/api", (req, res) => {
   res.status(404).json({ error: "Not found" });
