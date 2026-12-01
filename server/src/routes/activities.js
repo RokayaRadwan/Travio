@@ -1,8 +1,13 @@
 // Jana — Itinerary & Collaboration
 // Routes for viewing the itinerary and adding, editing and deleting activities.
 // Covers UC-13 to UC-16 and FR-20, FR-21, FR-24 to FR-29.
+// Login and trip membership use the shared requireAuth / requireTripMember middleware.
 
 const express = require("express");
+const prisma = require("../db");
+const requireAuth = require("../middleware/requireAuth");
+const { requireTripMember, requireOrganizer } = require("../middleware/requireTripMember");
+const { parseId } = require("../lib/validate");
 
 // ---------- helpers ----------
 
@@ -99,113 +104,95 @@ function cleanActivity(data) {
   };
 }
 
-// Temporary stand-in for login (Fouad's part): the page sends the chosen role in a header.
-// Replace with the real requireAuth / membership check when it is merged.
-function requireOrganizer(req, res, next) {
-  if (req.get("x-role") !== "organizer") {
-    return res.status(403).json({
-      error: "Only the organizer can add or change activities directly. Propose it instead.",
-    });
+// For routes on one activity (no :tripId in the URL): loads the activity and
+// checks that the logged-in user is the organizer of its trip. Non-members get
+// 404, like a missing activity, so ids can't be probed (NFR-03).
+async function requireActivityOrganizer(req, res, next) {
+  const id = parseId(req.params.id);
+  const activity = id ? await prisma.activity.findUnique({ where: { id }, include: { trip: true } }) : null;
+  const membership = activity
+    ? await prisma.membership.findUnique({ where: { tripId_userId: { tripId: activity.tripId, userId: req.user.id } } })
+    : null;
+  if (!activity || !membership) return res.status(404).json({ error: "This activity no longer exists" });
+  if (membership.role !== "organizer") {
+    return res.status(403).json({ error: "Only the organizer can add or change activities directly. Propose it instead." });
   }
+  req.activity = activity;
   next();
 }
 
 // ---------- routes ----------
 
-module.exports = function activityRoutes(prisma) {
-  const router = express.Router();
+const router = express.Router();
 
-  // Finds the trip in the URL, or answers 404 (UC-13 E2)
-  async function loadTrip(req, res) {
-    const tripId = Number(req.params.tripId);
-    const trip = Number.isInteger(tripId)
-      ? await prisma.trip.findUnique({ where: { id: tripId } })
-      : null;
-    if (!trip) res.status(404).json({ error: "Trip not found" });
-    return trip;
+// UC-13 View itinerary: the trip, its days and all its activities in time order (FR-20, FR-21, FR-26)
+router.get("/trips/:tripId/itinerary", requireAuth, requireTripMember, async (req, res) => {
+  const trip = await prisma.trip.findUnique({ where: { id: req.tripId } });
+  const activities = await prisma.activity.findMany({
+    where: { tripId: trip.id },
+    orderBy: [{ day: "asc" }, { startTime: "asc" }],
+  });
+  // Mark overlapping activities so every member sees the warning (FR-26)
+  const withWarnings = activities.map((a) => ({
+    ...a,
+    overlapsWith: activities
+      .filter((b) => b.id !== a.id && overlaps(a, b))
+      .map((b) => `${b.name} (${timeRange(b)})`),
+  }));
+  res.json({ trip, days: tripDays(trip), activities: withWarnings });
+});
+
+// UC-14 Add activity (FR-24, FR-25, FR-26)
+router.post("/trips/:tripId/activities", requireAuth, requireTripMember, requireOrganizer, async (req, res) => {
+  const trip = await prisma.trip.findUnique({ where: { id: req.tripId } });
+
+  const errors = validateActivity(req.body, trip);
+  if (Object.keys(errors).length > 0) return res.status(400).json({ errors });
+
+  const data = cleanActivity(req.body);
+  const sameDay = await prisma.activity.findMany({ where: { tripId: trip.id, day: data.day } });
+  const clashes = sameDay.filter((b) => overlaps(data, b));
+  if (clashes.length > 0 && !req.body.confirmOverlap) {
+    // UC-14 A1: warn; the page can send the request again with confirmOverlap: true
+    return res.status(409).json({
+      overlap: true,
+      message: "This overlaps with " + clashes.map((b) => `${b.name} (${timeRange(b)})`).join(", "),
+    });
   }
 
-  // UC-13 View itinerary: the trip, its days and all its activities in time order (FR-20, FR-21, FR-26)
-  router.get("/trips/:tripId/itinerary", async (req, res) => {
-    const trip = await loadTrip(req, res);
-    if (!trip) return;
-    const activities = await prisma.activity.findMany({
-      where: { tripId: trip.id },
-      orderBy: [{ day: "asc" }, { startTime: "asc" }],
+  const activity = await prisma.activity.create({ data: { ...data, tripId: trip.id } });
+  res.status(201).json(activity);
+});
+
+// UC-15 Edit or move activity (FR-27, FR-28)
+router.put("/activities/:id", requireAuth, requireActivityOrganizer, async (req, res) => {
+  const existing = req.activity;
+  const errors = validateActivity(req.body, existing.trip);
+  if (Object.keys(errors).length > 0) return res.status(400).json({ errors });
+
+  const data = cleanActivity(req.body);
+  const sameDay = await prisma.activity.findMany({
+    where: { tripId: existing.tripId, day: data.day, NOT: { id: existing.id } },
+  });
+  const clashes = sameDay.filter((b) => overlaps(data, b));
+  if (clashes.length > 0 && !req.body.confirmOverlap) {
+    return res.status(409).json({
+      overlap: true,
+      message: "This overlaps with " + clashes.map((b) => `${b.name} (${timeRange(b)})`).join(", "),
     });
-    // Mark overlapping activities so every member sees the warning (FR-26)
-    const withWarnings = activities.map((a) => ({
-      ...a,
-      overlapsWith: activities
-        .filter((b) => b.id !== a.id && overlaps(a, b))
-        .map((b) => `${b.name} (${timeRange(b)})`),
-    }));
-    res.json({ trip, days: tripDays(trip), activities: withWarnings });
-  });
+  }
 
-  // UC-14 Add activity (FR-24, FR-25, FR-26)
-  router.post("/trips/:tripId/activities", requireOrganizer, async (req, res) => {
-    const trip = await loadTrip(req, res);
-    if (!trip) return;
+  const activity = await prisma.activity.update({ where: { id: existing.id }, data });
+  res.json(activity);
+});
 
-    const errors = validateActivity(req.body, trip);
-    if (Object.keys(errors).length > 0) return res.status(400).json({ errors });
+// UC-16 Delete activity (FR-29)
+router.delete("/activities/:id", requireAuth, requireActivityOrganizer, async (req, res) => {
+  await prisma.activity.delete({ where: { id: req.activity.id } });
+  res.status(204).end();
+});
 
-    const data = cleanActivity(req.body);
-    const sameDay = await prisma.activity.findMany({ where: { tripId: trip.id, day: data.day } });
-    const clashes = sameDay.filter((b) => overlaps(data, b));
-    if (clashes.length > 0 && !req.body.confirmOverlap) {
-      // UC-14 A1: warn; the page can send the request again with confirmOverlap: true
-      return res.status(409).json({
-        overlap: true,
-        message: "This overlaps with " + clashes.map((b) => `${b.name} (${timeRange(b)})`).join(", "),
-      });
-    }
-
-    const activity = await prisma.activity.create({ data: { ...data, tripId: trip.id } });
-    res.status(201).json(activity);
-  });
-
-  // UC-15 Edit or move activity (FR-27, FR-28)
-  router.put("/activities/:id", requireOrganizer, async (req, res) => {
-    const id = Number(req.params.id);
-    const existing = Number.isInteger(id)
-      ? await prisma.activity.findUnique({ where: { id }, include: { trip: true } })
-      : null;
-    if (!existing) return res.status(404).json({ error: "This activity no longer exists" });
-
-    const errors = validateActivity(req.body, existing.trip);
-    if (Object.keys(errors).length > 0) return res.status(400).json({ errors });
-
-    const data = cleanActivity(req.body);
-    const sameDay = await prisma.activity.findMany({
-      where: { tripId: existing.tripId, day: data.day, NOT: { id } },
-    });
-    const clashes = sameDay.filter((b) => overlaps(data, b));
-    if (clashes.length > 0 && !req.body.confirmOverlap) {
-      return res.status(409).json({
-        overlap: true,
-        message: "This overlaps with " + clashes.map((b) => `${b.name} (${timeRange(b)})`).join(", "),
-      });
-    }
-
-    const activity = await prisma.activity.update({ where: { id }, data });
-    res.json(activity);
-  });
-
-  // UC-16 Delete activity (FR-29)
-  router.delete("/activities/:id", requireOrganizer, async (req, res) => {
-    const id = Number(req.params.id);
-    const existing = Number.isInteger(id)
-      ? await prisma.activity.findUnique({ where: { id } })
-      : null;
-    if (!existing) return res.status(404).json({ error: "This activity no longer exists" });
-    await prisma.activity.delete({ where: { id } });
-    res.status(204).end();
-  });
-
-  return router;
-};
+module.exports = router;
 
 // Shared with routes/proposals.js (proposals use the same checks as activities)
 module.exports.helpers = { validateActivity, cleanActivity, overlaps, timeRange, tripDays };

@@ -16,7 +16,7 @@ generator client {
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL") // Supabase transaction pooler (port 6543): used by the running app
-  directUrl = env("DIRECT_URL")   // Supabase session pooler (port 5432): used by migrations
+  directUrl = env("DIRECT_URL") // Supabase session pooler (port 5432): used by migrations
 }
 
 // ---------------------------------------------------------------------------
@@ -63,14 +63,12 @@ model Membership {
   trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  activitiesCreated Activity[]
-  proposalsCreated  Proposal[]
-  votes             Vote[]
-  expensesPaid      Expense[]      @relation("ExpensePaidBy")
-  expensesRecorded  Expense[]      @relation("ExpenseRecordedBy")
-  expenseShares     ExpenseShare[]
-  repaymentsSent    Repayment[]    @relation("RepaymentFrom")
-  repaymentsReceived Repayment[]   @relation("RepaymentTo")
+  votes              Vote[]
+  expensesPaid       Expense[]      @relation("ExpensePaidBy")
+  expensesRecorded   Expense[]      @relation("ExpenseRecordedBy")
+  expenseShares      ExpenseShare[]
+  repaymentsSent     Repayment[]    @relation("RepaymentFrom")
+  repaymentsReceived Repayment[]    @relation("RepaymentTo")
 
   @@unique([tripId, userId]) // one membership per person per trip
 }
@@ -79,7 +77,7 @@ model Invitation {
   id           Int       @id @default(autoincrement())
   tripId       Int
   token        String    @unique // random, URL-safe; the secret part of the link
-  email        String?   // set when the organizer invites a specific address
+  email        String? // set when the organizer invites a specific address
   sentById     Int
   expiresAt    DateTime
   usedAt       DateTime? // set once the link is accepted (single use)
@@ -93,54 +91,68 @@ model Invitation {
 }
 
 // ---------------------------------------------------------------------------
-// Itinerary & collaboration — Jana (DRAFT: Jana to confirm fields)
+// Itinerary & collaboration — Jana (her models from jana/itinerary; votes now
+// belong to a trip Membership instead of a member name)
 // ---------------------------------------------------------------------------
 
+// An activity on the itinerary (FR-20 to FR-29)
 model Activity {
-  id              Int      @id @default(autoincrement())
-  tripId          Int
-  createdById     Int
-  title           String
-  location        String?
-  latitude        Float?
-  longitude       Float?
-  notes           String?
-  startTime       DateTime // must fall inside the trip dates
-  durationMinutes Int
-  estimatedCost   Int?     // piastres
-  createdAt       DateTime @default(now())
-
-  trip      Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  createdBy Membership @relation(fields: [createdById], references: [id], onDelete: Cascade)
-
-  @@index([tripId, startTime])
-}
-
-model Proposal {
   id          Int      @id @default(autoincrement())
   tripId      Int
-  createdById Int
-  title       String
-  description String?
-  status      String   @default("open") // "open" | "approved" | "rejected"
+  name        String
+  day         String // the date, e.g. "2026-11-14"
+  startTime   String // the time, e.g. "09:00"
+  durationMin Int // how long it takes, in minutes
+  place       String?
+  notes       String?
+  links       String? // one link per line
+  proposedBy  String? // name of whoever proposed it, if it came from an approved proposal
   createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  trip      Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  createdBy Membership @relation(fields: [createdById], references: [id], onDelete: Cascade)
-  votes     Vote[]
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, day])
 }
 
+// An activity a member suggests for the group to vote on (FR-32)
+model Proposal {
+  id          Int       @id @default(autoincrement())
+  tripId      Int
+  name        String
+  day         String
+  startTime   String
+  durationMin Int
+  place       String?
+  notes       String?
+  links       String?
+  reason      String?
+  proposedBy  String // name of the member who proposed it (shown on the card)
+  status      String    @default("open") // open, approved_by_organizer, rejected_by_organizer, approved_by_vote, rejected_by_vote
+  deadline    DateTime // 00:00 on the activity's day
+  decidedAt   DateTime?
+  activityId  Int? // the activity created when it was approved
+  createdAt   DateTime  @default(now())
+
+  trip  Trip   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  votes Vote[]
+
+  @@index([tripId])
+}
+
+// One member's Yes/No vote on a proposal; one vote per member (FR-34)
 model Vote {
   id           Int      @id @default(autoincrement())
   proposalId   Int
   membershipId Int
-  value        String   // "yes" | "no"
+  value        String // "yes" or "no"
   createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   proposal   Proposal   @relation(fields: [proposalId], references: [id], onDelete: Cascade)
   membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
 
-  @@unique([proposalId, membershipId]) // one vote per member
+  @@unique([proposalId, membershipId])
 }
 
 // ---------------------------------------------------------------------------
@@ -151,10 +163,10 @@ model Expense {
   id           Int      @id @default(autoincrement())
   tripId       Int
   paidById     Int
-  recordedById Int      // who may edit/delete: the recorder or the organizer
+  recordedById Int // who may edit/delete: the recorder or the organizer
   description  String
-  amount       Int      // piastres; equals the sum of its shares
-  category     String   // "accommodation" | "food" | "transport" | "entertainment" | "other"
+  amount       Int // piastres; equals the sum of its shares
+  category     String // "accommodation" | "food" | "transport" | "entertainment" | "other"
   expenseDate  DateTime
   receiptPath  String?
   createdAt    DateTime @default(now())
@@ -183,7 +195,7 @@ model Budget {
   id           Int     @id @default(autoincrement())
   tripId       Int
   category     String? // null = whole-trip budget
-  limitAmount  Int     // piastres
+  limitAmount  Int // piastres
   alertPercent Int     @default(80)
 
   trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
@@ -196,7 +208,7 @@ model Repayment {
   tripId Int
   fromId Int
   toId   Int
-  amount Int      // piastres
+  amount Int // piastres
   paidAt DateTime @default(now())
 
   trip Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
