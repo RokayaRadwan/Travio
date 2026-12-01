@@ -93,6 +93,7 @@ export default function Trip() {
   // Selected tab; ?tab=expenses opens a tab directly, so a reload keeps it.
   const [tab, setTab] = useState(() => (TAB_IDS.includes(params.get("tab")) ? params.get("tab") : "members"));
   const [moneyVersion, setMoneyVersion] = useState(0); // bumped after expense changes to refresh balances
+  const [expenseFilter, setExpenseFilter] = useState({}); // { category?, membershipId? } for the Expenses list
   useTitle(trip?.name || "Trip");
 
   const load = useCallback(() => {
@@ -159,6 +160,7 @@ export default function Trip() {
     if (tab === "expenses") {
       return (
         <ExpensesPanel tripId={trip.id} members={trip.members} meMembershipId={meMembershipId}
+          filter={expenseFilter} onFilterChange={setExpenseFilter}
           onChanged={() => setMoneyVersion((v) => v + 1)} />
       );
     }
@@ -178,7 +180,8 @@ export default function Trip() {
     if (tab === "expenses") {
       return (
         <aside className="trip-side">
-          <BalancesCard tripId={trip.id} meMembershipId={meMembershipId} version={moneyVersion} />
+          <BalancesCard tripId={trip.id} meMembershipId={meMembershipId} isOrganizer={isOrganizer}
+            version={moneyVersion} onFilter={setExpenseFilter} />
         </aside>
       );
     }

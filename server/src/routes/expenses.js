@@ -1,4 +1,4 @@
-// Budget & expense management (Rokaya): UC-22 Add expense, UC-23 Delete expense,
+// Budget & expense management (Rokaya): UC-22 Add expense, UC-23 Edit or delete expense,
 // UC-24 View expenses, UC-25 View budget and balances, UC-26 Set budgets,
 // UC-28 Record repayment.
 //
@@ -36,6 +36,9 @@ async function loadMembers(tripId) {
   return memberships.map((m) => ({ membershipId: m.id, name: m.user.name, role: m.role }));
 }
 
+// UC-23: the person who recorded an expense, or the organizer, may change or delete it.
+const canChange = (expense, me) => expense.recordedById === me.id || me.role === "organizer";
+
 function publicExpense(expense, nameOf, me) {
   return {
     id: expense.id,
@@ -46,8 +49,8 @@ function publicExpense(expense, nameOf, me) {
     expenseDate: expense.expenseDate,
     paidBy: { membershipId: expense.paidById, name: nameOf(expense.paidById) },
     recordedBy: { membershipId: expense.recordedById, name: nameOf(expense.recordedById) },
-    // UC-23: the person who recorded it, or the organizer, may delete it.
-    canDelete: expense.recordedById === me.id || me.role === "organizer",
+    canEdit: canChange(expense, me),
+    canDelete: canChange(expense, me),
     shares: expense.shares.map((s) => ({ membershipId: s.membershipId, name: nameOf(s.membershipId), amount: s.amount })),
     createdAt: expense.createdAt,
   };
@@ -128,6 +131,14 @@ async function budgetsWithStatus(tripId) {
   });
 }
 
+// Budget alerts for the whole trip and this category (shown by the client;
+// alert emails come later).
+async function alertsFor(tripId, category) {
+  return (await budgetsWithStatus(tripId)).filter(
+    (b) => b.level !== "ok" && (b.category === null || b.category === category)
+  );
+}
+
 // ---------------------------------------------------------------------------
 // UC-24 View expenses, newest first. ?category=food and ?membershipId=3 filter
 // the list (from the Budget screen: "selecting a category or balance").
@@ -175,14 +186,56 @@ router.post("/expenses", async (req, res) => {
     include: { shares: true },
   });
 
-  // Budget alerts for the whole trip and this category (shown by the client;
-  // alert emails come later).
-  const alerts = (await budgetsWithStatus(req.tripId)).filter(
-    (b) => b.level !== "ok" && (b.category === null || b.category === expense.category)
-  );
-
+  const alerts = await alertsFor(req.tripId, expense.category);
   const nameOf = (id) => members.find((m) => m.membershipId === id)?.name ?? "Former member";
   res.status(201).json({ expense: publicExpense(expense, nameOf, req.membership), alerts });
+});
+
+// Finds an expense of this trip that the requester may change. Sends 404/403 and
+// returns null otherwise.
+async function findChangeable(req, res) {
+  const expenseId = parseId(req.params.expenseId);
+  const expense = expenseId ? await prisma.expense.findUnique({ where: { id: expenseId } }) : null;
+  if (!expense || expense.tripId !== req.tripId) {
+    res.status(404).json({ error: "Expense not found" });
+    return null;
+  }
+  if (!canChange(expense, req.membership)) {
+    res.status(403).json({ error: "Only the person who recorded this expense or the organizer can change it" });
+    return null;
+  }
+  return expense;
+}
+
+// ---------------------------------------------------------------------------
+// UC-23 Edit expense: same body and rules as Add. Its shares are replaced in
+// the same nested write (one transaction). recordedById stays the original.
+// ---------------------------------------------------------------------------
+router.put("/expenses/:expenseId", async (req, res) => {
+  const existing = await findChangeable(req, res);
+  if (!existing) return;
+
+  const members = await loadMembers(req.tripId);
+  const { data, error, fields } = validateExpense(req.body, members.map((m) => m.membershipId));
+  if (error) return res.status(400).json({ error, fields });
+
+  const expense = await prisma.expense.update({
+    where: { id: existing.id },
+    data: {
+      paidById: data.paidById,
+      description: data.description,
+      amount: data.amount,
+      category: data.category,
+      categoryNote: data.categoryNote,
+      expenseDate: data.expenseDate,
+      shares: { deleteMany: {}, create: data.shares },
+    },
+    include: { shares: true },
+  });
+
+  const alerts = await alertsFor(req.tripId, expense.category);
+  const nameOf = (id) => members.find((m) => m.membershipId === id)?.name ?? "Former member";
+  res.json({ expense: publicExpense(expense, nameOf, req.membership), alerts });
 });
 
 // ---------------------------------------------------------------------------
@@ -190,14 +243,8 @@ router.post("/expenses", async (req, res) => {
 // Its shares are deleted with it (onDelete: Cascade).
 // ---------------------------------------------------------------------------
 router.delete("/expenses/:expenseId", async (req, res) => {
-  const expenseId = parseId(req.params.expenseId);
-  const expense = expenseId ? await prisma.expense.findUnique({ where: { id: expenseId } }) : null;
-  if (!expense || expense.tripId !== req.tripId) {
-    return res.status(404).json({ error: "Expense not found" });
-  }
-  if (expense.recordedById !== req.membership.id && req.membership.role !== "organizer") {
-    return res.status(403).json({ error: "Only the person who recorded this expense or the organizer can delete it" });
-  }
+  const expense = await findChangeable(req, res);
+  if (!expense) return;
   await prisma.expense.delete({ where: { id: expense.id } });
   res.status(204).end();
 });
