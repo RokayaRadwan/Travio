@@ -1,4 +1,4 @@
-// Travio
+// Travio .
 // Conventions:
 //   - Roles and statuses are Strings with the allowed values listed in a
 //     comment (kept from the SQLite draft, so no enum migrations are needed).

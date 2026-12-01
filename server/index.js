@@ -2,6 +2,8 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const { PrismaClient } = require("@prisma/client");
+const activityRoutes = require("./routes/activities");
+const proposalRoutes = require("./routes/proposals");
 
 const prisma = new PrismaClient();
 const app = express();
@@ -22,6 +24,16 @@ app.post("/api/trips", async (req, res) => {
     data: { name, destination, startDate: new Date(startDate), endDate: new Date(endDate) },
   });
   res.status(201).json(trip);
+});
+
+// Jana: itinerary and activity routes
+app.use("/api", activityRoutes(prisma));
+app.use("/api", proposalRoutes(prisma));
+
+// Any unexpected error: plain message, no technical details (NFR-18)
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).json({ error: "Something went wrong. Please try again." });
 });
 
 app.listen(3000, () => console.log("API running on http://localhost:3000"));
