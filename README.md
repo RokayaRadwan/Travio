@@ -60,6 +60,20 @@ All three of us use **one** Supabase database, so anything you do to it, everyon
 |---|---|---|
 | organizer@travio.test | travio123 | Organizer |
 | participant@travio.test | travio123 | Participant |
+| admin@travio.test | travio123 | System administrator (admin area only, no trips) |
+
+### Administrators
+
+Administrators see the admin area at `/admin` (system health, user accounts: search, suspend,
+restore) and don't take part in trips. Nobody can become one from the app. The seed creates
+admin@travio.test; to promote another existing account:
+
+```bash
+cd server
+npm run make-admin -- someone@example.com
+```
+
+A suspended account is logged out on its next request and can't log in until an admin restores it.
 
 ## Demo flow
 
@@ -132,6 +146,14 @@ Non-members get 404, non-organizers get 403. Money is always an `Int` in piastre
 | POST | /api/proposals/:id/vote | member of its trip | UC-19 |
 | POST | /api/proposals/:id/decide | organizer of its trip | UC-20 |
 
+### Administration
+
+| Method | Path | Who | Use case |
+|---|---|---|---|
+| GET | /api/admin/health | admin | UC-31 |
+| GET | /api/admin/users?q= | admin | UC-29 |
+| POST | /api/admin/users/:id/suspend, /restore | admin | UC-29 |
+
 ## Git workflow
 
 - Never commit to `main`; branch per feature (`fouad/…`, `jana/…`, `rokaya/…`) and open a PR.
@@ -158,4 +180,6 @@ Non-members get 404, non-organizers get 403. Money is always an `Int` in piastre
 | UC-18 Create proposal | Working |
 | UC-19 Vote on proposal | Working |
 | UC-20 Decide on proposal | Working |
-| UC-03, UC-05, UC-07, UC-11, UC-17, UC-21 | Not started (Later) |
+| UC-29 Manage user accounts | Working — search, suspend, restore (no "resend verification" until FR-02) |
+| UC-31 Monitor system health | Partial — API and database checked; email, maps and weather not connected yet |
+| UC-03, UC-05, UC-07, UC-11, UC-17, UC-21, UC-30 | Not started (Later; UC-30 waits for open question 3) |
