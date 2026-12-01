@@ -8,7 +8,8 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 // Centred modal on desktop (max 520px), bottom sheet on phones (Overlays.dc.html).
 // Focus moves into the dialog and stays there, Esc closes it, and focus goes
 // back to whatever opened it. Render it only while it's open.
-export default function Dialog({ labelledBy, onClose, role = "dialog", wide = false, className, children }) {
+// variant="drawer": a panel on the right on desktop, full screen on phones.
+export default function Dialog({ labelledBy, onClose, role = "dialog", wide = false, variant, className, children }) {
   const panel = useRef(null);
   const closeRef = useRef(onClose);
   useEffect(() => {
@@ -45,10 +46,10 @@ export default function Dialog({ labelledBy, onClose, role = "dialog", wide = fa
   }, []);
 
   return createPortal(
-    <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
+    <div className={`dialog-backdrop${variant === "drawer" ? " dialog-backdrop--drawer" : ""}`} onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div
         ref={panel}
-        className={["dialog", wide && "dialog--wide", className].filter(Boolean).join(" ")}
+        className={["dialog", wide && "dialog--wide", variant === "drawer" && "dialog--drawer", className].filter(Boolean).join(" ")}
         role={role}
         aria-modal="true"
         aria-labelledby={labelledBy}

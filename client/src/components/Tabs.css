@@ -16,6 +16,9 @@
 .tabs__tab--soon { color: #7A8B8E; cursor: not-allowed; }
 .tabs__tab--soon:hover { background: transparent; color: #7A8B8E; }
 
+/* Count bubble (open proposals). coral-text keeps white text above 4.5:1. */
+.tabs__badge { display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: var(--r-pill); background: var(--coral-text); color: #FFFFFF; font-size: 12px; line-height: 1.3; }
+
 /* "Coming soon" tooltip on hover and keyboard focus. */
 .tabs__tab[data-tooltip]::after {
   content: attr(data-tooltip);

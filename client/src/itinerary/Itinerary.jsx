@@ -1,25 +1,26 @@
-// Jana — Trip page with the Itinerary and Decisions tabs (UC-13 to UC-16, UC-18 to UC-20)
-// Itinerary: one tab per trip day and that day's activities.
+// Jana — Itinerary tab of the trip page (UC-13 to UC-16)
+// One tab per trip day and that day's activities.
 // The organizer adds, edits, moves and deletes activities; participants propose them.
+// Restyled from Trip.dc.html; the state, fetch and error handling are Jana's.
+// Changes for the merge: the trip page now owns the header and tabs, real login
+// replaces the "Viewing as" picker and x-user headers, messages are toasts, and
+// Delete uses a styled confirm dialog instead of window.confirm.
 import { useEffect, useState } from "react";
-import ActivityForm, { EMPTY_FORM, dayLabel, durationLabel } from "./ActivityForm";
-import Decisions from "./Decisions";
+import { Button } from "../components/Button.jsx";
+import ConfirmDialog from "../components/ConfirmDialog.jsx";
+import Icon from "../components/Icon.jsx";
+import { useToast } from "../lib/toastContext";
+import ActivityForm from "./ActivityForm";
+import { EMPTY_FORM, dayLabel, durationLabel, endTime, linkList, shortLink } from "./helpers";
 import "./Itinerary.css";
 
-export default function Itinerary({ tripId, onBack }) {
+export default function Itinerary({ tripId, isOrganizer, onPropose }) {
   const [data, setData] = useState(null);          // { trip, days, activities }
   const [loadError, setLoadError] = useState("");
   const [selectedDay, setSelectedDay] = useState("");
-  const [tab, setTab] = useState("itinerary");     // "itinerary" or "decisions"
-  // Temporary stand-in for login: pick which demo member you are (replaced by Fouad's login later)
-  const [members, setMembers] = useState([]);
-  const [viewerName, setViewerName] = useState("Omar");
   const [form, setForm] = useState(null);           // null = form closed
-  const [message, setMessage] = useState("");
-  const [proposeDay, setProposeDay] = useState(null);
-
-  const viewer = members.find((m) => m.name === viewerName) || { name: viewerName, role: "participant" };
-  const headers = { "x-user": viewer.name, "x-role": viewer.role };
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const toast = useToast();
 
   async function load(dayToShow) {
     try {
@@ -39,17 +40,13 @@ export default function Itinerary({ tripId, onBack }) {
     }
   }
 
+  // Load on open. load() only sets state after the fetch resolves, so this
+  // doesn't cascade renders; the rule can't see that through the async call.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
-    fetch("/api/demo-members").then((res) => res.json()).then(setMembers).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tripId]);
-
-  // Hide the confirmation message after 4 seconds
-  useEffect(() => {
-    if (!message) return;
-    const timer = setTimeout(() => setMessage(""), 4000);
-    return () => clearTimeout(timer);
-  }, [message]);
 
   function openAddForm() {
     setForm({ mode: "add", values: { ...EMPTY_FORM, day: selectedDay }, errors: {}, overlap: "" });
@@ -84,7 +81,7 @@ export default function Itinerary({ tripId, onBack }) {
     try {
       const res = await fetch(url, {
         method: isAdd ? "POST" : "PUT",
-        headers: { ...headers, "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form.values, confirmOverlap }),
       });
       const body = res.status === 204 ? {} : await res.json();
@@ -92,7 +89,7 @@ export default function Itinerary({ tripId, onBack }) {
       if (res.ok) {
         const day = form.values.day;
         setForm(null);
-        setMessage(isAdd ? "Activity added" : "Activity updated");
+        toast(isAdd ? "Activity added" : "Activity updated");
         load(day);
       } else if (res.status === 400) {
         setForm((f) => ({ ...f, errors: body.errors || {} }));
@@ -100,7 +97,7 @@ export default function Itinerary({ tripId, onBack }) {
         setForm((f) => ({ ...f, errors: {}, overlap: body.message }));
       } else if (res.status === 404) {
         setForm(null);
-        setMessage(body.error);
+        toast(body.error);
         load();
       } else {
         setForm((f) => ({ ...f, errors: { general: body.error || "Couldn't save the activity. Please try again." } }));
@@ -111,154 +108,139 @@ export default function Itinerary({ tripId, onBack }) {
   }
 
   async function deleteActivity(activity) {
-    if (!window.confirm(`Delete ${activity.name}? This can't be undone.`)) return;
+    setPendingDelete(null);
     try {
-      const res = await fetch(`/api/activities/${activity.id}`, { method: "DELETE", headers });
-      if (res.status === 204) setMessage("Activity deleted");
+      const res = await fetch(`/api/activities/${activity.id}`, { method: "DELETE" });
+      if (res.status === 204) toast("Activity deleted");
       else {
         const body = await res.json();
-        setMessage(body.error || "Couldn't delete the activity. Please try again.");
+        toast(body.error || "Couldn't delete the activity. Please try again.");
       }
     } catch {
-      setMessage("Couldn't delete the activity. Please try again.");
+      toast("Couldn't delete the activity. Please try again.");
     }
     load();
   }
 
-  function proposeFor(day) {
-    setProposeDay(day);
-    setTab("decisions");
-  }
+  if (loadError) return <p className="alert" role="alert">{loadError}</p>;
+  if (!data) return <p className="itin-loading">Loading itinerary…</p>;
 
-  if (loadError) {
-    return (
-      <main className="itin">
-        <button className="itin-link" onClick={onBack}>← My trips</button>
-        <p className="itin-error">{loadError}</p>
-      </main>
-    );
-  }
-  if (!data) return <main className="itin"><p>Loading itinerary…</p></main>;
-
-  const isOrganizer = viewer.role === "organizer";
   const dayActivities = data.activities.filter((a) => a.day === selectedDay);
+  const addButton = isOrganizer
+    ? <Button onClick={openAddForm}><Icon name="plus" size={16} strokeWidth={2} />Add activity</Button>
+    : <Button onClick={() => onPropose(selectedDay)}><Icon name="plus" size={16} strokeWidth={2} />Propose activity</Button>;
 
   return (
-    <main className="itin">
-      <button className="itin-link" onClick={onBack}>← My trips</button>
+    <>
+      {/* One tab per trip day (FR-20) */}
+      <div className="itin-days" role="tablist" aria-label="Trip days">
+        {data.days.map((day, i) => (
+          <button
+            key={day}
+            type="button"
+            role="tab"
+            id={`day-${day}`}
+            aria-selected={day === selectedDay}
+            aria-controls={day === selectedDay ? "day-panel" : undefined}
+            className={day === selectedDay ? "itin-day itin-day--active" : "itin-day"}
+            onClick={() => setSelectedDay(day)}
+          >
+            <span className="itin-day__n">DAY {i + 1}</span>
+            {dayLabel(day)}
+          </button>
+        ))}
+      </div>
 
-      <header className="itin-header">
-        <div>
-          <h1>{data.trip.name}</h1>
-          <p className="itin-muted">
-            {data.trip.destination} · {dayLabel(data.days[0])} – {dayLabel(data.days[data.days.length - 1])}
-          </p>
+      <section id="day-panel" role="tabpanel" aria-labelledby={`day-${selectedDay}`}>
+        <div className="itin-head">
+          <h2 className="itin-head__title">{dayLabel(selectedDay)}</h2>
+          {dayActivities.length > 0 && addButton}
         </div>
-        <label className="itin-role">
-          Viewing as
-          <select value={viewerName} onChange={(e) => { setViewerName(e.target.value); setForm(null); }}>
-            {members.map((m) => (
-              <option key={m.name} value={m.name}>
-                {m.name} ({m.role === "organizer" ? "Organizer" : "Participant"})
-              </option>
-            ))}
-          </select>
-        </label>
-      </header>
+        {!isOrganizer && dayActivities.length > 0 && (
+          <p className="itin-hint">Your idea goes to Decisions for the group to vote on.</p>
+        )}
 
-      {/* Trip tabs */}
-      <nav className="itin-tabs" aria-label="Trip sections">
-        <button className={tab === "itinerary" ? "itin-tab active" : "itin-tab"} onClick={() => setTab("itinerary")}>
-          Itinerary
-        </button>
-        <button className={tab === "decisions" ? "itin-tab active" : "itin-tab"} onClick={() => setTab("decisions")}>
-          Decisions
-        </button>
-      </nav>
-
-      {tab === "decisions" ? (
-        <Decisions
-          tripId={tripId}
-          days={data.days}
-          viewer={viewer}
-          headers={headers}
-          proposeDay={proposeDay}
-          onProposeDayUsed={() => setProposeDay(null)}
-          onItineraryChanged={() => load()}
-        />
-      ) : (
-        <>
-          {/* One tab per trip day (FR-20) */}
-          <nav className="itin-days" aria-label="Trip days">
-            {data.days.map((day, i) => (
-              <button
-                key={day}
-                className={day === selectedDay ? "itin-day active" : "itin-day"}
-                onClick={() => { setSelectedDay(day); setForm(null); }}
-              >
-                Day {i + 1} · {dayLabel(day)}
-              </button>
-            ))}
-          </nav>
-
-          {message && <p className="itin-message" role="status">{message}</p>}
-
-          <section className="itin-day-panel">
-            <div className="itin-day-title">
-              <h2>{dayLabel(selectedDay)}</h2>
-              {!form && (isOrganizer
-                ? <button className="itin-primary" onClick={openAddForm}>+ Add activity</button>
-                : <button className="itin-primary" onClick={() => proposeFor(selectedDay)}>+ Propose activity</button>
-              )}
-            </div>
-
-            {form && (
-              <ActivityForm
-                form={form}
-                days={data.days}
-                title={form.mode === "add" ? "Add activity" : "Edit activity"}
-                onChange={updateField}
-                onSave={() => saveActivity(false)}
-                onSaveAnyway={() => saveActivity(true)}
-                onCancel={() => setForm(null)}
-              />
-            )}
-
-            {/* The day's activities in time order (FR-21) */}
-            {dayActivities.length === 0 ? (
-              <div className="itin-empty"><p>No activities planned yet.</p></div>
-            ) : (
-              <ul className="itin-list">
-                {dayActivities.map((a) => (
-                  <li key={a.id} className="itin-item">
-                    <div className="itin-time">{a.startTime}</div>
-                    <div className="itin-body">
-                      <strong>{a.name}</strong>
-                      <span className="itin-muted"> · {durationLabel(a.durationMin)}</span>
-                      {a.place && <div className="itin-muted">📍 {a.place}</div>}
-                      {a.notes && <div>{a.notes}</div>}
-                      {a.links && a.links.split("\n").map((link) => (
-                        <div key={link}><a href={link} target="_blank" rel="noreferrer">{link}</a></div>
-                      ))}
-                      {a.proposedBy && <div className="itin-muted">Proposed by {a.proposedBy}</div>}
-                      {/* Overlap warning visible to everyone (FR-26): icon and text, not colour alone */}
-                      {a.overlapsWith.length > 0 && (
-                        <div className="itin-warning">⚠ Overlaps with {a.overlapsWith.join(", ")}</div>
+        {/* The day's activities in time order (FR-21) */}
+        {dayActivities.length === 0 ? (
+          <div className="itin-empty">
+            <p>Nothing planned for this day yet.</p>
+            {addButton}
+          </div>
+        ) : (
+          <ol className="itin-list">
+            {dayActivities.map((a) => {
+              const clash = a.overlapsWith.length > 0;
+              return (
+                <li key={a.id} className={clash ? "act act--clash" : "act"}>
+                  <div className="act__time">
+                    <div className="act__start">{a.startTime}</div>
+                    <div className="act__end">–{endTime(a.startTime, a.durationMin)}</div>
+                  </div>
+                  <div className="act__body">
+                    <div className="act__name">{a.name}</div>
+                    <div className="act__meta">
+                      <span>{durationLabel(a.durationMin)}</span>
+                      {a.place && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <Icon name="pin" size={14} strokeWidth={2} />
+                          <span>{a.place}</span>
+                        </>
                       )}
                     </div>
-                    {isOrganizer && (
-                      <div className="itin-actions">
-                        <button onClick={() => openEditForm(a)}>Edit</button>
-                        <button className="itin-danger" onClick={() => deleteActivity(a)}>Delete</button>
+                    {a.notes && <p className="act__notes">{a.notes}</p>}
+                    {linkList(a.links).map((link) => (
+                      <a key={link} className="act__link" href={link} target="_blank" rel="noreferrer">{shortLink(link)}</a>
+                    ))}
+                    {a.proposedBy && (
+                      <span className="act__chip"><Icon name="check" size={12} strokeWidth={2.4} />Proposed by {a.proposedBy}</span>
+                    )}
+                    {/* Overlap warning visible to everyone (FR-26): icon and text, not colour alone */}
+                    {clash && (
+                      <div className="act__warn">
+                        <Icon name="warning" size={16} strokeWidth={2} />
+                        Overlaps with {a.overlapsWith.join(", ")}
                       </div>
                     )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
+                  </div>
+                  {isOrganizer && (
+                    <div className="act__actions">
+                      <button type="button" className="icon-btn" onClick={() => openEditForm(a)} aria-label={`Edit ${a.name}`}>
+                        <Icon name="pencil" size={16} strokeWidth={2} />
+                      </button>
+                      <button type="button" className="icon-btn icon-btn--danger" onClick={() => setPendingDelete(a)} aria-label={`Delete ${a.name}`}>
+                        <Icon name="trash" size={16} strokeWidth={2} />
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
+
+      {form && (
+        <ActivityForm
+          form={form}
+          days={data.days}
+          title={form.mode === "add" ? "Add activity" : "Edit activity"}
+          onChange={updateField}
+          onSave={() => saveActivity(false)}
+          onSaveAnyway={() => saveActivity(true)}
+          onCancel={() => setForm(null)}
+        />
       )}
-    </main>
+      {pendingDelete && (
+        <ConfirmDialog
+          title={`Delete ${pendingDelete.name}?`}
+          confirmLabel="Delete activity"
+          onConfirm={() => deleteActivity(pendingDelete)}
+          onCancel={() => setPendingDelete(null)}
+        >
+          It will be removed from {dayLabel(pendingDelete.day)} for everyone. This can't be undone.
+        </ConfirmDialog>
+      )}
+    </>
   );
 }
