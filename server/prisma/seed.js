@@ -1,6 +1,7 @@
 // Test data shared by the whole team. Safe to run more than once.
 //   organizer@travio.test / travio123  — organizer of "Alexandria weekend"
 //   participant@travio.test / travio123 — participant in the same trip
+//   admin@travio.test / travio123       — system administrator (admin area only)
 const bcrypt = require("bcryptjs");
 const { PrismaClient } = require("@prisma/client");
 
@@ -18,6 +19,12 @@ async function main() {
   const passwordHash = await bcrypt.hash("travio123", 10);
   const organizer = await upsertUser("Test Organizer", "organizer@travio.test", passwordHash);
   const participant = await upsertUser("Test Participant", "participant@travio.test", passwordHash);
+  // System administrator for the admin area (UC-29 to UC-31); not a member of any trip.
+  await prisma.user.upsert({
+    where: { email: "admin@travio.test" },
+    update: { role: "admin" },
+    create: { name: "Travio Admin", email: "admin@travio.test", passwordHash, role: "admin" },
+  });
 
   let trip = await prisma.trip.findFirst({ where: { name: "Alexandria weekend" } });
   if (!trip) {
@@ -72,7 +79,7 @@ async function main() {
     });
   }
 
-  console.log(`Seeded trip #${trip.id} with organizer@travio.test and participant@travio.test (password: travio123)`);
+  console.log(`Seeded trip #${trip.id} with organizer@travio.test and participant@travio.test (password: travio123), admin@travio.test is the administrator`);
 }
 
 main()

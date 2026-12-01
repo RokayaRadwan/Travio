@@ -1,29 +1,43 @@
 // Jana — Decisions tab: propose activities, vote, and decide (UC-18 to UC-20)
+// Restyled from Trip.dc.html; the state, fetch and error handling are Jana's.
+// Changes for the merge: real login replaces the viewer/x-user headers,
+// messages are toasts, and the trip page shows the open-proposal count.
 import { useEffect, useState } from "react";
-import ActivityForm, { EMPTY_FORM, dayLabel, durationLabel } from "./ActivityForm";
+import { Button } from "../components/Button.jsx";
+import Icon from "../components/Icon.jsx";
+import Pill from "../components/Pill.jsx";
+import { useToast } from "../lib/toastContext";
+import ActivityForm from "./ActivityForm";
+import { EMPTY_FORM, dayLabel, durationLabel } from "./helpers";
 
-export default function Decisions({ tripId, days, viewer, headers, proposeDay, onProposeDayUsed, onItineraryChanged }) {
+const DECIDED_TONE = { approved: "teal", rejected: "rose" };
+
+export default function Decisions({ tripId, days, isOrganizer, proposeDay, onProposeDayUsed, onItineraryChanged, onOpenCount }) {
   const [proposals, setProposals] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [form, setForm] = useState(null);
-  const [message, setMessage] = useState("");
+  const toast = useToast();
 
   async function load() {
     try {
-      const res = await fetch(`/api/trips/${tripId}/proposals`, { headers });
+      const res = await fetch(`/api/trips/${tripId}/proposals`);
       const body = await res.json();
       if (!res.ok) return setLoadError(body.error || "Couldn't load proposals. Please try again.");
       setLoadError("");
       setProposals(body.proposals);
+      onOpenCount?.(body.proposals.filter((p) => p.status === "open").length);
     } catch {
       setLoadError("Couldn't load proposals. Check your connection and try again.");
     }
   }
 
-  // Reload when the trip or the person viewing changes (their own vote is highlighted)
+  // Load on open. load() only sets state after the fetch resolves, so this
+  // doesn't cascade renders; the rule can't see that through the async call.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
-  }, [tripId, viewer.name]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tripId]);
 
   // "Propose activity" pressed on the itinerary: open the form with that day
   useEffect(() => {
@@ -31,13 +45,8 @@ export default function Decisions({ tripId, days, viewer, headers, proposeDay, o
       openForm(proposeDay);
       onProposeDayUsed();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proposeDay]);
-
-  useEffect(() => {
-    if (!message) return;
-    const timer = setTimeout(() => setMessage(""), 4000);
-    return () => clearTimeout(timer);
-  }, [message]);
 
   function openForm(day) {
     setForm({ values: { ...EMPTY_FORM, day: day || days[days.length - 1] }, errors: {}, overlap: "" });
@@ -51,13 +60,13 @@ export default function Decisions({ tripId, days, viewer, headers, proposeDay, o
     try {
       const res = await fetch(`/api/trips/${tripId}/proposals`, {
         method: "POST",
-        headers: { ...headers, "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form.values, confirmOverlap }),
       });
       const body = await res.json();
       if (res.ok) {
         setForm(null);
-        setMessage(`Proposal created. Voting closes ${dayLabel(body.day)} at 00:00`);
+        toast(`Proposal created. Voting closes ${dayLabel(body.day)} at 00:00`);
         load();
       } else if (res.status === 400) {
         setForm((f) => ({ ...f, errors: body.errors || {} }));
@@ -75,14 +84,14 @@ export default function Decisions({ tripId, days, viewer, headers, proposeDay, o
     try {
       const res = await fetch(url, {
         method: "POST",
-        headers: { ...headers, "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
       const body = await res.json();
-      setMessage(res.ok ? body.message || successFallback : body.error || "Something went wrong. Please try again.");
+      toast(res.ok ? body.message || successFallback : body.error || "Something went wrong. Please try again.");
       return res.ok;
     } catch {
-      setMessage("Something went wrong. Please try again.");
+      toast("Something went wrong. Please try again.");
       return false;
     }
   }
@@ -98,19 +107,80 @@ export default function Decisions({ tripId, days, viewer, headers, proposeDay, o
     if (ok && decision === "approve") onItineraryChanged();
   }
 
-  if (loadError) return <p className="itin-error">{loadError}</p>;
-  if (!proposals) return <p>Loading proposals…</p>;
+  if (loadError) return <p className="alert" role="alert">{loadError}</p>;
+  if (!proposals) return <p className="itin-loading">Loading proposals…</p>;
 
-  const isOrganizer = viewer.role === "organizer";
+  const open = proposals.filter((p) => p.status === "open");
+  const decided = proposals.filter((p) => p.status !== "open");
 
   return (
-    <section className="itin-day-panel">
-      <div className="itin-day-title">
-        <h2>Proposed activities</h2>
-        {!form && <button className="itin-primary" onClick={() => openForm()}>+ Propose activity</button>}
+    <section>
+      <div className="itin-head">
+        <h2 className="itin-head__title">Proposed activities</h2>
+        <Button onClick={() => openForm()}><Icon name="plus" size={16} strokeWidth={2} />Propose activity</Button>
       </div>
+      <p className="itin-hint">
+        Open proposals first, soonest deadline first. Voting closes at 00:00 on the activity's day; if the organizer
+        hasn't decided by then, the votes decide.
+      </p>
 
-      {message && <p className="itin-message" role="status">{message}</p>}
+      {proposals.length === 0 ? (
+        <div className="itin-empty">
+          <p>No proposals yet. Got an idea? Propose it.</p>
+        </div>
+      ) : (
+        <div className="prop-list">
+          {open.map((p) => (
+            <article key={p.id} className="prop">
+              <div className="prop__top">
+                <h3 className="prop__name">{p.name}</h3>
+                <Pill tone="warn">Open · closes {dayLabel(p.day)} 00:00</Pill>
+              </div>
+              <div className="prop__meta">
+                {dayLabel(p.day)} · {p.startTime} · {durationLabel(p.durationMin)}{p.place && ` · ${p.place}`}
+              </div>
+              {p.reason && <p className="prop__reason">“{p.reason}”</p>}
+              {p.notes && <p className="prop__notes">{p.notes}</p>}
+              <div className="prop__meta">Proposed by {p.proposedBy}</div>
+              {p.overlapsWith.length > 0 && (
+                <div className="prop__warn"><Icon name="warning" size={16} strokeWidth={2} />Overlaps with {p.overlapsWith.join(", ")}</div>
+              )}
+
+              {/* Votes with names (FR-33) */}
+              <div className="prop__votes">
+                <span className="vote-chip vote-chip--yes"><b>Yes {p.yes.length}</b>{p.yes.length > 0 && ` · ${p.yes.join(", ")}`}</span>
+                <span className="vote-chip vote-chip--no"><b>No {p.no.length}</b>{p.no.length > 0 && ` · ${p.no.join(", ")}`}</span>
+                <span className="vote-chip">{p.notVoted} not voted yet</span>
+              </div>
+
+              <div className="prop__actions">
+                <div className="seg" role="group" aria-label={`Your vote on ${p.name}`}>
+                  <button type="button" className="seg__btn" aria-pressed={p.myVote === "yes"} onClick={() => vote(p, "yes")}>Yes</button>
+                  <button type="button" className="seg__btn" aria-pressed={p.myVote === "no"} onClick={() => vote(p, "no")}>No</button>
+                </div>
+                {p.myVote && <span className="prop__mine">You voted {p.myVote === "yes" ? "Yes" : "No"}. You can change it.</span>}
+                {isOrganizer && (
+                  <span className="prop__decide">
+                    <Button variant="teal" size="sm" onClick={() => decide(p, "approve")}>Approve</Button>
+                    <Button variant="coral" size="sm" onClick={() => decide(p, "reject")}>Reject</Button>
+                  </span>
+                )}
+              </div>
+            </article>
+          ))}
+
+          {decided.length > 0 && <div className="mono-label prop-decided-label">Decided</div>}
+          {decided.map((p) => (
+            <article key={p.id} className="prop prop--decided">
+              <div className="prop__decided-body">
+                <div className="prop__name-sm">{p.name}</div>
+                <div className="prop__meta">{dayLabel(p.day)} · {p.startTime} · Yes {p.yes.length} · No {p.no.length}</div>
+              </div>
+              <Pill tone={DECIDED_TONE[p.status.split("_")[0]]}>{p.statusLabel}</Pill>
+            </article>
+          ))}
+        </div>
+      )}
 
       {form && (
         <ActivityForm
@@ -125,70 +195,6 @@ export default function Decisions({ tripId, days, viewer, headers, proposeDay, o
           onSaveAnyway={() => submitProposal(true)}
           onCancel={() => setForm(null)}
         />
-      )}
-
-      {proposals.length === 0 ? (
-        <div className="itin-empty"><p>No proposals yet.</p></div>
-      ) : (
-        <ul className="itin-list">
-          {proposals.map((p) => {
-            const open = p.status === "open";
-            return (
-              <li key={p.id} className="itin-item itin-proposal">
-                <div className="itin-body">
-                  <div className="itin-proposal-top">
-                    <strong>{p.name}</strong>
-                    <span className={`itin-status itin-status-${p.status.split("_")[0]}`}>{p.statusLabel}</span>
-                  </div>
-                  <div className="itin-muted">
-                    {dayLabel(p.day)} · {p.startTime} · {durationLabel(p.durationMin)}
-                    {p.place && <> · 📍 {p.place}</>}
-                  </div>
-                  {p.reason && <div>“{p.reason}”</div>}
-                  {p.notes && <div>{p.notes}</div>}
-                  <div className="itin-muted">Proposed by {p.proposedBy}</div>
-                  {open && <div className="itin-muted">Voting closes {dayLabel(p.day)} at 00:00</div>}
-                  {p.overlapsWith.length > 0 && (
-                    <div className="itin-warning">⚠ Overlaps with {p.overlapsWith.join(", ")}</div>
-                  )}
-
-                  {/* Votes with names (FR-33) */}
-                  <div className="itin-votes">
-                    <span>👍 Yes: {p.yes.length}{p.yes.length > 0 && ` (${p.yes.join(", ")})`}</span>
-                    <span>👎 No: {p.no.length}{p.no.length > 0 && ` (${p.no.join(", ")})`}</span>
-                    {open && <span className="itin-muted">{p.notVoted} not voted yet</span>}
-                  </div>
-
-                  {open && (
-                    <div className="itin-actions itin-vote-buttons">
-                      <button
-                        className={p.myVote === "yes" ? "itin-primary" : ""}
-                        aria-pressed={p.myVote === "yes"}
-                        onClick={() => vote(p, "yes")}
-                      >
-                        Yes
-                      </button>
-                      <button
-                        className={p.myVote === "no" ? "itin-primary" : ""}
-                        aria-pressed={p.myVote === "no"}
-                        onClick={() => vote(p, "no")}
-                      >
-                        No
-                      </button>
-                      {isOrganizer && (
-                        <>
-                          <button className="itin-approve" onClick={() => decide(p, "approve")}>Approve</button>
-                          <button className="itin-danger" onClick={() => decide(p, "reject")}>Reject</button>
-                        </>
-                      )}
-                    </div>
-                  )}
-                  {open && p.myVote && <div className="itin-muted">Your vote: {p.myVote === "yes" ? "Yes" : "No"} (you can change it)</div>}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
       )}
     </section>
   );

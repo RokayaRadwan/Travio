@@ -6,6 +6,7 @@ import AuthLayout from "../components/AuthLayout.jsx";
 import { Button } from "../components/Button.jsx";
 import Field from "../components/Field.jsx";
 import useInviteTrip from "../lib/useInviteTrip";
+import homeFor from "../lib/homeFor";
 import useTitle from "../lib/useTitle";
 
 export default function Login() {
@@ -20,15 +21,15 @@ export default function Login() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  if (user) return <Navigate to={next} replace />;
+  if (user) return <Navigate to={homeFor(user, next)} replace />;
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
     setBusy(true);
     try {
-      await login(email, password);
-      navigate(next, { replace: true });
+      const me = await login(email, password);
+      navigate(homeFor(me, next), { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -43,6 +44,9 @@ export default function Login() {
           onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
         <Field id="password" label="Password" type="password" value={password}
           onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+        {!error && params.get("suspended") && (
+          <p className="alert" role="alert">This account is suspended. Contact the Travio team if you think this is a mistake.</p>
+        )}
         {error && <p className="alert" role="alert">{error}</p>}
         <Button type="submit" size="lg" block disabled={busy}>{busy ? "Logging in…" : "Log in"}</Button>
       </form>

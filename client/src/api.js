@@ -17,6 +17,11 @@ export async function api(path, { method = "GET", body } = {}) {
   });
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
+  // An admin suspended this account (UC-29): the server ended the session.
+  // Send the person to the login page with an explanation.
+  if (res.status === 401 && data?.suspended && !path.startsWith("/auth/")) {
+    window.location.assign("/login?suspended=1");
+  }
   if (!res.ok) throw new ApiError(res.status, data);
   return data;
 }

@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --test",
     "dev": "nodemon index.js",
-    "seed": "node prisma/seed.js"
+    "seed": "node prisma/seed.js",
+    "make-admin": "node scripts/make-admin.js"
   },
   "keywords": [],
   "author": "",

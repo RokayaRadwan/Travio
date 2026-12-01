@@ -1,5 +1,5 @@
-import { Route, Routes } from "react-router-dom";
-import { RequireAuth } from "./auth.jsx";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { RequireAdmin, RequireAuth } from "./auth.jsx";
 import { useAuth } from "./authContext";
 import Landing from "./pages/Landing.jsx";
 import Login from "./pages/Login.jsx";
@@ -9,11 +9,14 @@ import CreateTrip from "./pages/CreateTrip.jsx";
 import Trip from "./pages/Trip.jsx";
 import Join from "./pages/Join.jsx";
 import NotFound from "./pages/NotFound.jsx";
+import AdminPage from "./pages/admin/AdminPage.jsx";
 
-// "/" is the landing page for visitors and My trips once logged in.
+// "/" is the landing page for visitors, My trips once logged in, and the
+// admin area for administrators (who don't take part in trips).
 function HomeOrLanding() {
   const { user, loading } = useAuth();
   if (loading) return <p className="page-loading">Loading…</p>;
+  if (user?.role === "admin") return <Navigate to="/admin" replace />;
   return user ? <Home /> : <Landing />;
 }
 
@@ -27,6 +30,7 @@ export default function App() {
       <Route path="/trips/new" element={<RequireAuth><CreateTrip /></RequireAuth>} />
       <Route path="/trips/:tripId" element={<RequireAuth><Trip /></RequireAuth>} />
       {/* Jana: /trips/:tripId/itinerary   Rokaya: /trips/:tripId/expenses, /trips/:tripId/budget */}
+      <Route path="/admin" element={<RequireAdmin fallback={<NotFound />}><AdminPage /></RequireAdmin>} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

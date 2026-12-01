@@ -1,106 +1,75 @@
 // Jana — shared form for adding/editing an activity and for proposing one
-// (FR-24, FR-25, FR-27, FR-28, FR-32), plus small date/time helpers.
-
-export const EMPTY_FORM = {
-  name: "", day: "", startTime: "", durationMin: "", place: "", notes: "", links: "", reason: "",
-};
-
-// "2026-11-14" -> "Sat 14 Nov"
-export function dayLabel(day) {
-  return new Date(day + "T00:00:00Z").toLocaleDateString("en-GB", {
-    weekday: "short", day: "numeric", month: "short", timeZone: "UTC",
-  });
-}
-
-// 90 -> "1 h 30 min"
-export function durationLabel(minutes) {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h && m) return `${h} h ${m} min`;
-  if (h) return `${h} h`;
-  return `${m} min`;
-}
+// (FR-24, FR-25, FR-27, FR-28, FR-32). Restyled from ActivityForm.dc.html:
+// a drawer on desktop, full screen on phones. Same props as before.
+import { useId } from "react";
+import { Button } from "../components/Button.jsx";
+import Dialog, { DialogHeader } from "../components/Dialog.jsx";
+import Field from "../components/Field.jsx";
+import Icon from "../components/Icon.jsx";
+import { dayLabel } from "./helpers";
 
 export default function ActivityForm({
   form, days, title, submitLabel = "Save", showReason = false, note,
   onChange, onSave, onSaveAnyway, onCancel,
 }) {
+  const titleId = useId();
   const { values, errors } = form;
   const field = (name) => ({
     id: `act-${name}`,
     value: values[name],
+    error: errors[name],
     onChange: (e) => onChange(name, e.target.value),
   });
 
   return (
-    <form
-      className="itin-form"
-      onSubmit={(e) => { e.preventDefault(); onSave(); }}
-      noValidate
-    >
-      <h3>{title}</h3>
+    <Dialog labelledBy={titleId} onClose={onCancel} variant="drawer">
+      <form
+        className="act-form"
+        onSubmit={(e) => { e.preventDefault(); onSave(); }}
+        noValidate
+      >
+        <DialogHeader id={titleId} title={title} onClose={onCancel} />
 
-      <label htmlFor="act-name">Name *</label>
-      <input {...field("name")} maxLength={100} placeholder="e.g. Qaitbay Citadel" />
-      {errors.name && <p className="itin-field-error">{errors.name}</p>}
+        <Field label="Name *" {...field("name")} maxLength={100} placeholder="e.g. Qaitbay Citadel" data-autofocus />
 
-      <div className="itin-row">
-        <div>
-          <label htmlFor="act-day">Day *</label>
-          <select {...field("day")}>
+        <div className="act-form__row">
+          <Field label="Day *" as="select" {...field("day")}>
             {days.map((d, i) => <option key={d} value={d}>Day {i + 1} · {dayLabel(d)}</option>)}
-          </select>
-          {errors.day && <p className="itin-field-error">{errors.day}</p>}
+          </Field>
+          <Field label="Start time *" type="time" {...field("startTime")} />
+          <Field label="Duration (min) *" type="number" min="5" max="1440" step="5" {...field("durationMin")} placeholder="e.g. 90" />
         </div>
-        <div>
-          <label htmlFor="act-startTime">Start time *</label>
-          <input type="time" {...field("startTime")} />
-          {errors.startTime && <p className="itin-field-error">{errors.startTime}</p>}
-        </div>
-        <div>
-          <label htmlFor="act-durationMin">Duration (minutes) *</label>
-          <input type="number" min="5" max="1440" step="5" {...field("durationMin")} placeholder="e.g. 90" />
-          {errors.durationMin && <p className="itin-field-error">{errors.durationMin}</p>}
-        </div>
-      </div>
 
-      <label htmlFor="act-place">Place</label>
-      <input {...field("place")} placeholder="e.g. Qaitbay Citadel, Alexandria" />
-      {errors.place && <p className="itin-field-error">{errors.place}</p>}
+        <Field label="Place" {...field("place")} placeholder="e.g. Qaitbay Citadel, Alexandria" />
+        <Field label="Notes" as="textarea" rows={2} maxLength={1000} {...field("notes")} />
+        <Field label="Links (one per line)" as="textarea" rows={2} {...field("links")} placeholder="https://…" />
+        {showReason && (
+          <Field label="Why should the group do this?" as="textarea" rows={2} maxLength={500} {...field("reason")} />
+        )}
 
-      <label htmlFor="act-notes">Notes</label>
-      <textarea {...field("notes")} rows={2} maxLength={1000} />
-      {errors.notes && <p className="itin-field-error">{errors.notes}</p>}
+        {note && (
+          <p className="act-form__note"><Icon name="clock" size={18} strokeWidth={2} />{note}</p>
+        )}
+        {errors.general && <p className="alert" role="alert">{errors.general}</p>}
 
-      <label htmlFor="act-links">Links (one per line)</label>
-      <textarea {...field("links")} rows={2} placeholder="https://…" />
-      {errors.links && <p className="itin-field-error">{errors.links}</p>}
-
-      {showReason && (
-        <>
-          <label htmlFor="act-reason">Why should the group do this?</label>
-          <textarea {...field("reason")} rows={2} maxLength={500} />
-          {errors.reason && <p className="itin-field-error">{errors.reason}</p>}
-        </>
-      )}
-
-      {note && <p className="itin-muted">{note}</p>}
-      {errors.general && <p className="itin-error">{errors.general}</p>}
-
-      {form.overlap ? (
-        <div className="itin-warning itin-overlap-box">
-          <p>⚠ {form.overlap}</p>
-          <button type="button" className="itin-primary" onClick={onSaveAnyway}>Continue anyway</button>
-          <button type="button" onClick={() => document.getElementById("act-startTime").focus()}>
-            Change time
-          </button>
-        </div>
-      ) : (
-        <div className="itin-form-buttons">
-          <button type="submit" className="itin-primary">{submitLabel}</button>
-          <button type="button" onClick={onCancel}>Cancel</button>
-        </div>
-      )}
-    </form>
+        {form.overlap ? (
+          <div className="act-form__overlap" role="alert">
+            <p className="act-form__overlap-text">
+              <Icon name="warning" size={18} strokeWidth={2} />
+              <span>{form.overlap}</span>
+            </p>
+            <div className="act-form__buttons">
+              <Button onClick={onSaveAnyway}>Continue anyway</Button>
+              <Button variant="outline" onClick={() => document.getElementById("act-startTime").focus()}>Change time</Button>
+            </div>
+          </div>
+        ) : (
+          <div className="act-form__buttons">
+            <Button type="submit" size="lg">{submitLabel}</Button>
+            <Button variant="outline" size="lg" onClick={onCancel}>Cancel</Button>
+          </div>
+        )}
+      </form>
+    </Dialog>
   );
 }

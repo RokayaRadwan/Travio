@@ -14,6 +14,7 @@
 .pill--white { background: #FFFFFF; color: var(--ink); }
 .pill--grey { background: var(--bg); color: var(--muted); }
 .pill--teal { background: var(--teal-soft); color: var(--teal-text); }
+.pill--rose { background: #FFE4DA; color: #8A3412; }
 .pill--warn { background: var(--warn-soft); color: var(--warn-text); }
 /* White on coral is only 3.4:1, so the count text is bold and kept to numbers. */
 .pill--coral { background: var(--coral); color: #FFFFFF; font-weight: 700; padding: 2px 8px; }

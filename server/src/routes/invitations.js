@@ -2,6 +2,7 @@
 const express = require("express");
 const prisma = require("../db");
 const requireAuth = require("../middleware/requireAuth");
+const { rejectAdmin } = require("../middleware/requireAdmin");
 const { invitationStatus } = require("../lib/validate");
 
 const router = express.Router();
@@ -43,7 +44,7 @@ router.get("/:token", async (req, res) => {
 });
 
 // Logged in: accept the link and become a participant.
-router.post("/:token/accept", requireAuth, async (req, res) => {
+router.post("/:token/accept", requireAuth, rejectAdmin, async (req, res) => {
   const result = await prisma.$transaction(async (tx) => {
     const invitation = await tx.invitation.findUnique({ where: { token: req.params.token } });
     if (!invitation) return { status: 404, body: { error: "This invite link is not valid" } };

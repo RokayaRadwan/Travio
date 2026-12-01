@@ -1,4 +1,5 @@
-// Trip page (Trip.dc.html): header band, tabs, members (UC-12 remove member),
+// Trip page (Trip.dc.html): header band, tabs, the Itinerary and Decisions tabs
+// (Jana: UC-13 to UC-20, in ../itinerary), members (UC-12 remove member),
 // the organizer's invite link card and dialog (UC-09), and the Expenses tab with
 // the Budget and Balances cards (Rokaya: UC-22 to UC-28).
 // Tabs without a screen yet are disabled with a "Coming soon" tooltip. To switch
@@ -19,6 +20,9 @@ import Icon from "../components/Icon.jsx";
 import InviteDialog from "../components/InviteDialog.jsx";
 import Pill from "../components/Pill.jsx";
 import Tabs from "../components/Tabs.jsx";
+import Decisions from "../itinerary/Decisions.jsx";
+import { tripDays } from "../itinerary/helpers";
+import Itinerary from "../itinerary/Itinerary.jsx";
 import { bandFor } from "../lib/bands.jsx";
 import { cityCode, formatRange } from "../lib/format";
 import { useToast } from "../lib/toastContext";
@@ -26,8 +30,8 @@ import useTitle from "../lib/useTitle";
 import "./Trip.css";
 
 const TABS = [
-  { id: "itinerary", label: "Itinerary", soon: true },
-  { id: "decisions", label: "Decisions", soon: true },
+  { id: "itinerary", label: "Itinerary" },
+  { id: "decisions", label: "Decisions" },
   { id: "expenses", label: "Expenses" },
   { id: "documents", label: "Documents", soon: true },
   { id: "members", label: "Members" },
@@ -91,7 +95,11 @@ export default function Trip() {
   const [removeBusy, setRemoveBusy] = useState(false);
   const [removeError, setRemoveError] = useState("");
   // Selected tab; ?tab=expenses opens a tab directly, so a reload keeps it.
-  const [tab, setTab] = useState(() => (TAB_IDS.includes(params.get("tab")) ? params.get("tab") : "members"));
+  // Itinerary is the first tab, so it's the default.
+  const [tab, setTab] = useState(() => (TAB_IDS.includes(params.get("tab")) ? params.get("tab") : "itinerary"));
+  const [proposeDay, setProposeDay] = useState(null); // "Propose activity" on the itinerary
+  const [openProposals, setOpenProposals] = useState(0); // badge on the Decisions tab
+  const [itineraryKey, setItineraryKey] = useState(0); // bumped to reload after an approval
   const [moneyVersion, setMoneyVersion] = useState(0); // bumped after expense changes to refresh balances
   const [expenseFilter, setExpenseFilter] = useState({}); // { category?, membershipId? } for the Expenses list
   useTitle(trip?.name || "Trip");
@@ -114,9 +122,16 @@ export default function Trip() {
     if (params.get("invite")) setParams({}, { replace: true });
   }, [params, setParams]);
 
+  // Open proposals for the Decisions badge (the tab refreshes it when it loads).
+  useEffect(() => {
+    api(`/trips/${tripId}/proposals`)
+      .then((data) => setOpenProposals(data.proposals.filter((p) => p.status === "open").length))
+      .catch(() => {});
+  }, [tripId]);
+
   function selectTab(id) {
     setTab(id);
-    setParams(id === "members" ? {} : { tab: id }, { replace: true });
+    setParams(id === "itinerary" ? {} : { tab: id }, { replace: true });
   }
 
   async function confirmRemove() {
@@ -157,6 +172,19 @@ export default function Trip() {
   const meMembershipId = trip.members.find((m) => m.userId === user?.id)?.membershipId;
 
   function renderPanel() {
+    if (tab === "itinerary") {
+      return (
+        <Itinerary key={itineraryKey} tripId={trip.id} isOrganizer={isOrganizer}
+          onPropose={(day) => { setProposeDay(day); selectTab("decisions"); }} />
+      );
+    }
+    if (tab === "decisions") {
+      return (
+        <Decisions tripId={trip.id} days={tripDays(trip.startDate, trip.endDate)} isOrganizer={isOrganizer}
+          proposeDay={proposeDay} onProposeDayUsed={() => setProposeDay(null)}
+          onItineraryChanged={() => setItineraryKey((k) => k + 1)} onOpenCount={setOpenProposals} />
+      );
+    }
     if (tab === "expenses") {
       return (
         <ExpensesPanel tripId={trip.id} members={trip.members} meMembershipId={meMembershipId}
@@ -238,7 +266,8 @@ export default function Trip() {
           </div>
 
           <div className="trip-tabs">
-            <Tabs label="Trip sections" idPrefix="trip" tabs={TABS} active={tab} onChange={selectTab} />
+            <Tabs label="Trip sections" idPrefix="trip" active={tab} onChange={selectTab}
+              tabs={TABS.map((t) => (t.id === "decisions" ? { ...t, badge: openProposals } : t))} />
           </div>
         </section>
 

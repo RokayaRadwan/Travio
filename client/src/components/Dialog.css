@@ -43,6 +43,18 @@
 .dialog__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .dialog__icon { width: 52px; height: 52px; border-radius: var(--r-md); background: var(--coral-soft); color: var(--coral-text); display: grid; place-items: center; }
 
+/* Drawer (activity forms): right-hand panel on desktop. */
+.dialog-backdrop--drawer { place-items: stretch end; padding: 0; }
+.dialog--drawer {
+  max-width: 560px;
+  height: 100vh;
+  max-height: 100vh;
+  border-radius: var(--r-xl) 0 0 var(--r-xl);
+  padding: 32px;
+  animation-name: dialog-slide;
+}
+@keyframes dialog-slide { from { opacity: 0; transform: translateX(24px); } }
+
 @keyframes dialog-fade { from { opacity: 0; } }
 @keyframes dialog-rise { from { opacity: 0; transform: translateY(12px); } }
 
@@ -56,6 +68,9 @@
     padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
   }
   .dialog__actions .btn { flex: 1 1 auto; }
+  /* Drawer: full screen on phones. */
+  .dialog-backdrop--drawer { place-items: stretch; }
+  .dialog--drawer { height: 100%; max-height: 100vh; border-radius: 0; padding: 20px 16px calc(24px + env(safe-area-inset-bottom)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

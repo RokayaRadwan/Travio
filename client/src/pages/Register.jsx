@@ -6,6 +6,7 @@ import AuthLayout from "../components/AuthLayout.jsx";
 import { Button } from "../components/Button.jsx";
 import Field from "../components/Field.jsx";
 import useInviteTrip from "../lib/useInviteTrip";
+import homeFor from "../lib/homeFor";
 import useTitle from "../lib/useTitle";
 
 export default function Register() {
@@ -20,7 +21,7 @@ export default function Register() {
   const [fields, setFields] = useState({});
   const [busy, setBusy] = useState(false);
 
-  if (user) return <Navigate to={next} replace />;
+  if (user) return <Navigate to={homeFor(user, next)} replace />;
 
   const update = (key) => (e) => setForm({ ...form, [key]: e.target.value });
 
@@ -30,8 +31,8 @@ export default function Register() {
     setFields({});
     setBusy(true);
     try {
-      await register(form.name, form.email, form.password);
-      navigate(next, { replace: true });
+      const me = await register(form.name, form.email, form.password);
+      navigate(homeFor(me, next), { replace: true });
     } catch (err) {
       setError(err.message);
       setFields(err.fields || {});

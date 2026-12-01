@@ -2,7 +2,7 @@ import "./Tabs.css";
 
 // Pill tabs with real tablist semantics. A tab with `soon: true` stays
 // focusable but does nothing, and shows a "Coming soon" tooltip on hover and focus.
-// tabs: [{ id, label, count?, soon? }]
+// tabs: [{ id, label, count?, badge?, soon? }] (badge = a small count bubble, e.g. open proposals)
 export default function Tabs({ label, tabs, active, onChange, idPrefix = "tab" }) {
   return (
     <div className="tabs" role="tablist" aria-label={label}>
@@ -23,6 +23,7 @@ export default function Tabs({ label, tabs, active, onChange, idPrefix = "tab" }
           >
             {tab.label}
             {tab.count !== undefined && <span className="tabs__count"> · {tab.count}</span>}
+            {tab.badge > 0 && <span className="tabs__badge">{tab.badge}<span className="sr-only"> open</span></span>}
             {tab.soon && <span className="sr-only"> (coming soon)</span>}
           </button>
         );
