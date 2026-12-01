@@ -20,8 +20,3 @@ export async function api(path, { method = "GET", body } = {}) {
   if (!res.ok) throw new ApiError(res.status, data);
   return data;
 }
-
-// Dates come back as ISO strings at UTC midnight; show them without shifting a day.
-export function formatDate(iso) {
-  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-}

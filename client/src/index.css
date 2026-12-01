@@ -1,5 +1,4 @@
 @import "./styles/tokens.css";
-@import "./styles/legacy.css"; /* temporary: old pages until they are redesigned */
 
 *, *::before, *::after { box-sizing: border-box; }
 

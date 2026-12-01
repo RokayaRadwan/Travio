@@ -1,4 +1,4 @@
-import { Link, Route, Routes, useNavigate } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import { RequireAuth } from "./auth.jsx";
 import { useAuth } from "./authContext";
 import Landing from "./pages/Landing.jsx";
@@ -8,31 +8,7 @@ import Home from "./pages/Home.jsx";
 import CreateTrip from "./pages/CreateTrip.jsx";
 import Trip from "./pages/Trip.jsx";
 import Join from "./pages/Join.jsx";
-
-// Old top bar, shown only on pages that haven't been redesigned yet.
-function LegacyHeader() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-
-  async function handleLogout() {
-    await logout();
-    navigate("/login");
-  }
-
-  return (
-    <header className="topbar">
-      <Link to="/" className="brand">Travio</Link>
-      {user && (
-        <div className="topbar-user">
-          <span>{user.name}</span>
-          <button className="link-button" onClick={handleLogout}>Log out</button>
-        </div>
-      )}
-    </header>
-  );
-}
-
-const legacy = (page) => <><LegacyHeader />{page}</>;
+import NotFound from "./pages/NotFound.jsx";
 
 // "/" is the landing page for visitors and My trips once logged in.
 function HomeOrLanding() {
@@ -47,11 +23,11 @@ export default function App() {
       <Route path="/" element={<HomeOrLanding />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
-      <Route path="/join/:token" element={legacy(<Join />)} />
-      <Route path="/trips/new" element={<RequireAuth>{legacy(<CreateTrip />)}</RequireAuth>} />
+      <Route path="/join/:token" element={<Join />} />
+      <Route path="/trips/new" element={<RequireAuth><CreateTrip /></RequireAuth>} />
       <Route path="/trips/:tripId" element={<RequireAuth><Trip /></RequireAuth>} />
       {/* Jana: /trips/:tripId/itinerary   Rokaya: /trips/:tripId/expenses, /trips/:tripId/budget */}
-      <Route path="*" element={legacy(<p className="page">Page not found. <Link to="/">Go to my trips</Link></p>)} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }

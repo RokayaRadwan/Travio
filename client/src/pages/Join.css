@@ -1,0 +1,16 @@
+.join { padding: 48px 20px 64px; display: flex; justify-content: center; }
+.join__box { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 20px; }
+.join__eyebrow { color: var(--teal-text); }
+.join__title { font-size: clamp(28px, 4vw, 36px); letter-spacing: -0.03em; }
+.join__eyebrow + .join__title { margin-top: 8px; }
+.join__from { color: var(--subtle); font-size: 14px; }
+.join__from b { color: var(--ink); }
+.join__actions { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.join__note { font-size: 14px; color: var(--muted); }
+.join__note a { color: var(--teal-text); font-weight: 600; }
+.join__home { font-weight: 600; }
+.join .ticket { box-shadow: var(--shadow-card); }
+
+@media (max-width: 640px) {
+  .join { padding-top: 28px; }
+}
