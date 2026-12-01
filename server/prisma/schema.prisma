@@ -167,6 +167,7 @@ model Expense {
   description  String
   amount       Int // piastres; equals the sum of its shares
   category     String // "accommodation" | "food" | "transport" | "entertainment" | "other"
+  categoryNote String? // what "other" means, typed by the member, e.g. "Souvenirs"
   expenseDate  DateTime
   receiptPath  String?
   createdAt    DateTime @default(now())
