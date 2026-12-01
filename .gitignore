@@ -160,3 +160,5 @@ node_modules
 .env
 *.db
 !.env.example
+# macOS Finder metadata
+.DS_Store

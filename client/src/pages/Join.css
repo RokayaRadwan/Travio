@@ -1,0 +1,55 @@
+.join { min-height: 100vh; background: var(--ink); color: #FFFFFF; padding: 40px 24px 64px; }
+.join a:not(.btn):not(.logo) { color: var(--sun); }
+.join a:not(.btn):not(.logo):hover { color: #FFFFFF; }
+.join :focus-visible { outline-color: var(--sun); }
+.join__top { max-width: 1180px; margin: 0 auto; }
+
+.join__main {
+  max-width: 1180px;
+  margin: 40px auto 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 48px;
+  align-items: center;
+  justify-content: center;
+}
+.join__copy { flex: 1 1 420px; max-width: 520px; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.join__eyebrow { color: var(--on-dark-muted); }
+.join__title { font-size: clamp(40px, 5vw, 64px); line-height: 1; letter-spacing: -0.035em; margin-top: 16px; }
+.join__lead { color: var(--on-dark-muted); font-size: 17px; line-height: 1.6; margin-top: 18px; }
+.join__buttons { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 32px; }
+.join__fine { font-size: 14px; color: var(--on-dark-muted); margin-top: 20px; }
+.join__box {
+  margin-top: 28px;
+  padding: 16px 18px;
+  border-radius: var(--r-md);
+  border: 1.5px dashed var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+  color: #DDE6E5;
+}
+.join__box b { color: #FFFFFF; }
+.join__notice {
+  margin: 28px 0 24px;
+  background: #1C3940;
+  border-radius: var(--r-md);
+  padding: 14px 16px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #DDE6E5;
+}
+.join__loading { color: var(--on-dark-muted); }
+
+.join__ticket { flex: 1 1 360px; max-width: 420px; min-width: 0; }
+.join__ticket .ticket { --notch: var(--ink); transform: rotate(2deg); box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .6); }
+.join__ticket .ticket__band { height: 140px; padding: 20px 24px; }
+.join__ticket .ticket__code { font-size: 40px; }
+.join__ticket .ticket__title { font-size: 26px; }
+.join__members { color: var(--subtle); font-size: 14px; }
+
+@media (max-width: 640px) {
+  .join { padding: 24px 20px 48px; }
+  .join__main { margin-top: 28px; gap: 36px; }
+  .join__buttons .btn { flex: 1 1 auto; }
+  .join__ticket .ticket { transform: none; }
+}

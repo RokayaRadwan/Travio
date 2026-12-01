@@ -1,0 +1,10 @@
+.progress {
+  display: flex;
+  border-radius: var(--r-pill);
+  background: var(--track);
+  overflow: hidden;
+}
+.progress__fill { display: block; height: 100%; background: var(--teal); border-radius: var(--r-pill); }
+.progress--segmented { gap: 3px; background: transparent; }
+.progress--segmented .progress__fill { border-radius: 0; }
+.progress__rest { flex: 1; background: var(--track); }

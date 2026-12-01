@@ -1,0 +1,64 @@
+.create { min-height: 100vh; }
+
+/* Top bar with the two steps */
+.create__bar { background: var(--surface); border-bottom: 1px solid var(--line); }
+.create__bar-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 12px 24px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.create__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+}
+.create__steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 10px; align-items: center; font-size: 14px; font-weight: 600; }
+.create__step { display: flex; gap: 8px; align-items: center; color: var(--subtle); }
+.create__step-n { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line-strong); display: grid; place-items: center; font-size: 13px; }
+.create__step--now { color: var(--ink); }
+.create__step--now .create__step-n { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+.create__step-line { width: 32px; border-top: 2px dashed var(--line-strong); }
+.create__bar-spacer { width: 80px; }
+
+/* Body */
+.create__main { max-width: 1180px; margin: 0 auto; padding: 40px 24px 64px; display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; }
+.create__form {
+  flex: 999 1 520px;
+  min-width: 0;
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  padding: clamp(24px, 4vw, 40px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.create__title { font-size: clamp(32px, 4vw, 40px); letter-spacing: -0.03em; }
+.create__sub { margin-top: 8px; color: var(--muted); }
+.create__dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; }
+.create__buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+
+.create__preview { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 24px; }
+.create__preview-label { color: var(--subtle); font-size: 11px; }
+.create__preview .ticket__band { height: 120px; }
+.create__preview-foot { color: var(--subtle); }
+
+/* The preview is hidden below 900px (handoff). */
+@media (max-width: 900px) {
+  .create__preview { display: none; }
+}
+@media (max-width: 640px) {
+  .create__bar-spacer { display: none; }
+  .create__steps { order: 3; flex-basis: 100%; font-size: 13px; }
+  .create__main { padding: 16px 12px 40px; }
+  .create__buttons .btn { flex: 1 1 100%; }
+}

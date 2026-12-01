@@ -1,0 +1,87 @@
+.trip-wrap { max-width: 1280px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+.trip-card-title { font-size: 20px; letter-spacing: -0.01em; }
+.trip-card-title:focus { outline: none; }
+.trip-card-title:focus-visible { outline: 2px solid var(--teal); outline-offset: 4px; border-radius: 4px; }
+
+/* Header band */
+.trip-top { padding-top: 28px; }
+.trip-band {
+  position: relative;
+  overflow: hidden;
+  border-radius: 32px;
+  padding: 32px clamp(20px, 4vw, 40px) 76px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.trip-band__sea { position: absolute; left: 0; bottom: 0; width: 100%; height: 70px; }
+.trip-band__sun { position: absolute; right: 8%; top: 18px; width: 120px; height: 120px; }
+.trip-band__info { position: relative; min-width: 0; max-width: 760px; }
+.trip-band__route { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.trip-band__code { font-family: var(--font-mono); font-weight: 500; font-size: 13px; letter-spacing: 0.06em; }
+.trip-band__title { font-size: clamp(36px, 4.6vw, 60px); letter-spacing: -0.035em; line-height: 1; margin-top: 14px; overflow-wrap: anywhere; }
+.trip-band__meta { font-size: 16px; color: var(--sand-text); margin-top: 10px; }
+.trip-band__desc { font-size: 15px; line-height: 1.55; color: var(--sand-text); margin-top: 10px; max-width: 620px; }
+.trip-band__people { position: relative; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.trip-tabs { margin-top: 24px; }
+
+/* Body */
+.trip-body { padding-top: 20px; padding-bottom: 64px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.trip-main { flex: 999 1 560px; min-width: 0; }
+.trip-panel__head { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
+.trip-panel__title { font-size: 26px; letter-spacing: -0.02em; }
+.trip-panel__hint { margin-top: 6px; font-size: 13px; color: var(--subtle); }
+
+/* Members */
+.trip-members { list-style: none; margin: 18px 0 0; padding: 0; font-size: 15px; }
+.trip-member { display: flex; align-items: center; gap: 12px 14px; padding: 14px 0; border-top: 1px solid #EEF2F1; }
+.trip-member__who { flex: 1 1 0; min-width: 0; }
+.trip-member__name { overflow-wrap: anywhere; }
+.trip-member__you { color: var(--subtle); }
+.trip-member__meta { font-size: 13px; color: var(--subtle); }
+.trip-member > .pill { flex: none; }
+.trip-member__remove {
+  flex: none;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--coral-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.trip-member__remove:hover { text-decoration: underline; }
+.trip-member--pending { color: var(--subtle); }
+.trip-member__pending-icon { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1.5px dashed var(--line-strong); display: grid; place-items: center; }
+
+/* Side column */
+.trip-side { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.trip-side-card { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+.trip-side-card__text { font-size: 14px; color: var(--muted); line-height: 1.5; margin-top: -6px; }
+.trip-side-card__more {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--teal-text);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Load error */
+.trip-message { padding-top: 48px; max-width: 640px; }
+.trip-message__text { margin: 8px 0 16px; color: var(--muted); }
+
+@media (max-width: 640px) {
+  .trip-wrap { padding-left: 16px; padding-right: 16px; }
+  .trip-top { padding-top: 16px; }
+  .trip-band { border-radius: var(--r-lg); padding-top: 24px; padding-bottom: 64px; }
+  .trip-band__sun { width: 80px; height: 80px; right: 16px; top: 12px; }
+  .trip-tabs .tabs__tab { padding: 10px 14px; }
+}

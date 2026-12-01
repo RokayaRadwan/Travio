@@ -1,0 +1,56 @@
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1.5px solid transparent;
+  border-radius: var(--r-pill);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color .15s, color .15s;
+}
+.btn--sm { padding: 10px 16px; font-size: 14px; }
+.btn--md { padding: 12px 20px; font-size: 15px; }
+.btn--lg { padding: 16px 26px; font-size: 16px; }
+.btn--block { width: 100%; }
+
+.btn--primary, .btn--primary:hover { color: #FFFFFF; }
+.btn--primary { background: var(--ink); }
+.btn--primary:hover { background: var(--ink-hover); }
+
+.btn--outline, .btn--outline:hover { color: var(--ink); }
+.btn--outline { background: transparent; border-color: var(--ink); }
+.btn--outline:hover { background: rgba(16, 37, 43, .06); }
+
+.btn--sun, .btn--sun:hover { color: var(--ink); }
+.btn--sun { background: var(--sun); }
+.btn--sun:hover { background: #FFD47A; }
+
+.btn--ghost, .btn--ghost:hover { color: var(--ink); }
+.btn--ghost { background: transparent; }
+.btn--ghost:hover { background: rgba(16, 37, 43, .06); }
+
+/* White outline on dark panels (Join). */
+.btn--light, .btn--light:hover { color: #FFFFFF; }
+.btn--light { background: transparent; border-color: #FFFFFF; }
+.btn--light:hover { background: rgba(255, 255, 255, .1); }
+
+/* Destructive confirm: coral-text keeps white text above 4.5:1. */
+.btn--danger, .btn--danger:hover { color: #FFFFFF; }
+.btn--danger { background: var(--coral-text); }
+.btn--danger:hover { background: #962F11; }
+
+/* Approve / Reject on proposals. */
+.btn--teal, .btn--teal:hover { color: var(--teal-text); }
+.btn--teal { background: var(--surface); border-color: var(--teal); }
+.btn--teal:hover { background: var(--teal-soft); }
+.btn--coral, .btn--coral:hover { color: var(--coral-text); }
+.btn--coral { background: var(--surface); border-color: var(--coral-text); }
+.btn--coral:hover { background: var(--coral-soft); }
+
+.btn:disabled, .btn[aria-disabled="true"] { opacity: .55; cursor: default; }
+.btn--sun:focus-visible, .on-dark .btn:focus-visible { outline-color: var(--sun); }
