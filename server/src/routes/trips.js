@@ -1,0 +1,135 @@
+// UC-06 View my trips, UC-08 Create trip, UC-09 Invite members, UC-12 Remove member.
+const express = require("express");
+const crypto = require("crypto");
+const prisma = require("../db");
+const requireAuth = require("../middleware/requireAuth");
+const { requireTripMember, requireOrganizer } = require("../middleware/requireTripMember");
+const { validateTrip, normalizeEmail, EMAIL_RE } = require("../lib/validate");
+
+const router = express.Router();
+const INVITE_DAYS = 7;
+
+router.use(requireAuth);
+
+// UC-06: only trips the user is a member of, with their role in each.
+router.get("/", async (req, res) => {
+  const memberships = await prisma.membership.findMany({
+    where: { userId: req.user.id },
+    include: {
+      trip: { include: { _count: { select: { memberships: true } } } },
+    },
+    orderBy: { trip: { startDate: "asc" } },
+  });
+
+  res.json({
+    trips: memberships.map(({ role, trip }) => ({
+      id: trip.id,
+      name: trip.name,
+      destination: trip.destination,
+      description: trip.description,
+      startDate: trip.startDate,
+      endDate: trip.endDate,
+      memberCount: trip._count.memberships,
+      role,
+    })),
+  });
+});
+
+// UC-08: the creator becomes the organizer. Trip and membership are saved
+// together (nested write = one transaction), so there is never a trip
+// without an organizer.
+router.post("/", async (req, res) => {
+  const { data, errors } = validateTrip(req.body);
+  if (errors) return res.status(400).json({ error: "Please fix the highlighted fields", fields: errors });
+
+  const trip = await prisma.trip.create({
+    data: {
+      ...data,
+      memberships: { create: { userId: req.user.id, role: "organizer" } },
+    },
+  });
+
+  res.status(201).json({ trip: { ...trip, role: "organizer", memberCount: 1 } });
+});
+
+// Trip details and member list — members only.
+router.get("/:tripId", requireTripMember, async (req, res) => {
+  const trip = await prisma.trip.findUnique({
+    where: { id: req.tripId },
+    include: {
+      memberships: {
+        include: { user: { select: { id: true, name: true, email: true } } },
+        orderBy: { joinedAt: "asc" },
+      },
+    },
+  });
+
+  res.json({
+    trip: {
+      id: trip.id,
+      name: trip.name,
+      destination: trip.destination,
+      description: trip.description,
+      startDate: trip.startDate,
+      endDate: trip.endDate,
+      role: req.membership.role,
+      members: trip.memberships.map((m) => ({
+        membershipId: m.id,
+        userId: m.user.id,
+        name: m.user.name,
+        email: m.user.email,
+        role: m.role,
+        joinedAt: m.joinedAt,
+      })),
+    },
+  });
+});
+
+// UC-09: organizer creates a single-use invite link that expires in 7 days.
+// Email delivery (Nodemailer) comes later; for now the organizer copies the link.
+router.post("/:tripId/invitations", requireTripMember, requireOrganizer, async (req, res) => {
+  const email = req.body?.email ? normalizeEmail(req.body.email) : null;
+  if (email && !EMAIL_RE.test(email)) {
+    return res.status(400).json({ error: "Enter a valid email address", fields: { email: "Enter a valid email address" } });
+  }
+
+  const invitation = await prisma.invitation.create({
+    data: {
+      tripId: req.tripId,
+      sentById: req.user.id,
+      email,
+      token: crypto.randomBytes(32).toString("base64url"),
+      expiresAt: new Date(Date.now() + INVITE_DAYS * 24 * 60 * 60 * 1000),
+    },
+  });
+
+  const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+  res.status(201).json({
+    invitation: {
+      id: invitation.id,
+      email: invitation.email,
+      expiresAt: invitation.expiresAt,
+      link: `${clientUrl}/join/${invitation.token}`,
+    },
+  });
+});
+
+// UC-12: organizer removes a participant. The organizer can't be removed.
+router.delete("/:tripId/members/:membershipId", requireTripMember, requireOrganizer, async (req, res) => {
+  const membershipId = Number(req.params.membershipId);
+  const target = Number.isInteger(membershipId)
+    ? await prisma.membership.findUnique({ where: { id: membershipId } })
+    : null;
+
+  if (!target || target.tripId !== req.tripId) {
+    return res.status(404).json({ error: "Member not found" });
+  }
+  if (target.role === "organizer") {
+    return res.status(400).json({ error: "The organizer can't be removed from the trip" });
+  }
+
+  await prisma.membership.delete({ where: { id: target.id } });
+  res.status(204).end();
+});
+
+module.exports = router;
