@@ -1,45 +1,124 @@
+// Travio .
+// Conventions:
+//   - Roles and statuses are Strings with the allowed values listed in a
+//     comment (kept from the SQLite draft, so no enum migrations are needed).
+//   - The database is one shared Supabase Postgres. Never run
+//     `prisma migrate reset` or `db push` against it; see README.
+//   - All money is an Int in piastres (EGP 1,500.00 = 150000). Never Float.
+//   - Trip-level records point to a Membership (not a User), so a person's
+//     link to a trip is always checked through one table.
+// Change this file only in its own small PR, announced in the group chat.
+
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // Supabase transaction pooler (port 6543): used by the running app
+  directUrl = env("DIRECT_URL") // Supabase session pooler (port 5432): used by migrations
+}
+
+// ---------------------------------------------------------------------------
+// Accounts & trip management — Fouad
+// ---------------------------------------------------------------------------
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique // stored lower-case
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  memberships         Membership[]
+  invitationsSent     Invitation[] @relation("InvitationSentBy")
+  invitationsAccepted Invitation[] @relation("InvitationAcceptedBy")
 }
 
 model Trip {
-  id          Int        @id @default(autoincrement())
+  id          Int      @id @default(autoincrement())
   name        String
   destination String
+  description String?
   startDate   DateTime
   endDate     DateTime
-  createdAt   DateTime   @default(now())
+  createdAt   DateTime @default(now())
+
+  memberships Membership[]
+  invitations Invitation[]
   activities  Activity[]
   proposals   Proposal[]
+  expenses    Expense[]
+  budgets     Budget[]
+  repayments  Repayment[]
 }
 
-// Jana: one planned activity on one day of a trip (FR-24)
+model Membership {
+  id       Int      @id @default(autoincrement())
+  tripId   Int
+  userId   Int
+  role     String   @default("participant") // "organizer" | "participant"
+  joinedAt DateTime @default(now())
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  votes              Vote[]
+  expensesPaid       Expense[]      @relation("ExpensePaidBy")
+  expensesRecorded   Expense[]      @relation("ExpenseRecordedBy")
+  expenseShares      ExpenseShare[]
+  repaymentsSent     Repayment[]    @relation("RepaymentFrom")
+  repaymentsReceived Repayment[]    @relation("RepaymentTo")
+
+  @@unique([tripId, userId]) // one membership per person per trip
+}
+
+model Invitation {
+  id           Int       @id @default(autoincrement())
+  tripId       Int
+  token        String    @unique // random, URL-safe; the secret part of the link
+  email        String? // set when the organizer invites a specific address
+  sentById     Int
+  expiresAt    DateTime
+  usedAt       DateTime? // set once the link is accepted (single use)
+  declinedAt   DateTime? // set if the invitee declines; the link then stops working
+  acceptedById Int?
+  createdAt    DateTime  @default(now())
+
+  trip       Trip  @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  sentBy     User  @relation("InvitationSentBy", fields: [sentById], references: [id], onDelete: Cascade)
+  acceptedBy User? @relation("InvitationAcceptedBy", fields: [acceptedById], references: [id], onDelete: SetNull)
+}
+
+// ---------------------------------------------------------------------------
+// Itinerary & collaboration — Jana (her models from jana/itinerary; votes now
+// belong to a trip Membership instead of a member name)
+// ---------------------------------------------------------------------------
+
+// An activity on the itinerary (FR-20 to FR-29)
 model Activity {
   id          Int      @id @default(autoincrement())
   tripId      Int
-  trip        Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
   name        String
-  day         String   // the date, e.g. "2026-11-14"
-  startTime   String   // the time, e.g. "09:00"
-  durationMin Int      // how long it takes, in minutes
+  day         String // the date, e.g. "2026-11-14"
+  startTime   String // the time, e.g. "09:00"
+  durationMin Int // how long it takes, in minutes
   place       String?
   notes       String?
-  links       String?  // one link per line
-  proposedBy  String?  // filled in when it came from an approved proposal
+  links       String? // one link per line
+  proposedBy  String? // name of whoever proposed it, if it came from an approved proposal
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, day])
 }
 
-// Jana: an activity a member suggests for the group to vote on (FR-32)
+// An activity a member suggests for the group to vote on (FR-32)
 model Proposal {
   id          Int       @id @default(autoincrement())
   tripId      Int
-  trip        Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
   name        String
   day         String
   startTime   String
@@ -48,24 +127,91 @@ model Proposal {
   notes       String?
   links       String?
   reason      String?
-  proposedBy  String    // member name (stand-in until users exist)
+  proposedBy  String // name of the member who proposed it (shown on the card)
   status      String    @default("open") // open, approved_by_organizer, rejected_by_organizer, approved_by_vote, rejected_by_vote
-  deadline    DateTime  // 00:00 on the activity's day
+  deadline    DateTime // 00:00 on the activity's day
   decidedAt   DateTime?
-  activityId  Int?      // the activity created when it was approved
+  activityId  Int? // the activity created when it was approved
   createdAt   DateTime  @default(now())
-  votes       Vote[]
+
+  trip  Trip   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  votes Vote[]
+
+  @@index([tripId])
 }
 
-// Jana: one member's Yes/No vote on a proposal; one vote per member (FR-34)
+// One member's Yes/No vote on a proposal; one vote per member (FR-34)
 model Vote {
-  id         Int      @id @default(autoincrement())
-  proposalId Int
-  proposal   Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
-  voter      String   // member name (stand-in until users exist)
-  value      String   // "yes" or "no"
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id           Int      @id @default(autoincrement())
+  proposalId   Int
+  membershipId Int
+  value        String // "yes" or "no"
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  @@unique([proposalId, voter])
+  proposal   Proposal   @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@unique([proposalId, membershipId])
+}
+
+// ---------------------------------------------------------------------------
+// Budget & expense management — Rokaya (DRAFT: Rokaya to confirm fields)
+// ---------------------------------------------------------------------------
+
+model Expense {
+  id           Int      @id @default(autoincrement())
+  tripId       Int
+  paidById     Int
+  recordedById Int // who may edit/delete: the recorder or the organizer
+  description  String
+  amount       Int // piastres; equals the sum of its shares
+  category     String // "accommodation" | "food" | "transport" | "entertainment" | "other"
+  expenseDate  DateTime
+  receiptPath  String?
+  createdAt    DateTime @default(now())
+
+  trip       Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  paidBy     Membership     @relation("ExpensePaidBy", fields: [paidById], references: [id], onDelete: Cascade)
+  recordedBy Membership     @relation("ExpenseRecordedBy", fields: [recordedById], references: [id], onDelete: Cascade)
+  shares     ExpenseShare[]
+
+  @@index([tripId])
+}
+
+model ExpenseShare {
+  id           Int @id @default(autoincrement())
+  expenseId    Int
+  membershipId Int
+  amount       Int // piastres
+
+  expense    Expense    @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@unique([expenseId, membershipId])
+}
+
+model Budget {
+  id           Int     @id @default(autoincrement())
+  tripId       Int
+  category     String? // null = whole-trip budget
+  limitAmount  Int // piastres
+  alertPercent Int     @default(80)
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
+}
+
+model Repayment {
+  id     Int      @id @default(autoincrement())
+  tripId Int
+  fromId Int
+  toId   Int
+  amount Int // piastres
+  paidAt DateTime @default(now())
+
+  trip Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  from Membership @relation("RepaymentFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to   Membership @relation("RepaymentTo", fields: [toId], references: [id], onDelete: Cascade)
 }
