@@ -119,6 +119,19 @@ Non-members get 404, non-organizers get 403. Money is always an `Int` in piastre
 | DELETE | /api/trips/:tripId/invitations/:invitationId | organizer | UC-09 (cancel) |
 | DELETE | /api/trips/:tripId/members/:membershipId | organizer | UC-12 |
 
+### Itinerary and proposals (Jana)
+
+| Method | Path | Who | Use case |
+|---|---|---|---|
+| GET | /api/trips/:tripId/itinerary | member | UC-13 |
+| POST | /api/trips/:tripId/activities | organizer | UC-14 (409 on overlap; resend with `confirmOverlap: true`) |
+| PUT | /api/activities/:id | organizer of its trip | UC-15 |
+| DELETE | /api/activities/:id | organizer of its trip | UC-16 |
+| GET | /api/trips/:tripId/proposals | member | UC-19 |
+| POST | /api/trips/:tripId/proposals | member | UC-18 |
+| POST | /api/proposals/:id/vote | member of its trip | UC-19 |
+| POST | /api/proposals/:id/decide | organizer of its trip | UC-20 |
+
 ## Git workflow
 
 - Never commit to `main`; branch per feature (`fouad/…`, `jana/…`, `rokaya/…`) and open a PR.
@@ -138,4 +151,11 @@ Non-members get 404, non-organizers get 403. Money is always an `Int` in piastre
 | UC-09 Invite members | Partial — link works; email delivery not started |
 | UC-10 Respond to invitation | Working — accept or decline via link |
 | UC-12 Remove member | Working |
-| UC-03, UC-05, UC-07, UC-11 | Not started (Later) |
+| UC-13 View itinerary | Working (weather and travel times not started) |
+| UC-14 Add activity | Working |
+| UC-15 Edit or move activity | Working |
+| UC-16 Delete activity | Working |
+| UC-18 Create proposal | Working |
+| UC-19 Vote on proposal | Working |
+| UC-20 Decide on proposal | Working |
+| UC-03, UC-05, UC-07, UC-11, UC-17, UC-21 | Not started (Later) |
