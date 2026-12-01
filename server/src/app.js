@@ -9,6 +9,7 @@ const invitationRoutes = require("./routes/invitations");
 const activityRoutes = require("./routes/activities");
 const proposalRoutes = require("./routes/proposals");
 const expenseRoutes = require("./routes/expenses");
+const adminRoutes = require("./routes/admin");
 
 const app = express();
 
@@ -23,6 +24,8 @@ app.use("/api/invitations", invitationRoutes);
 app.use("/api", activityRoutes);
 app.use("/api", proposalRoutes);
 app.use("/api/trips/:tripId", expenseRoutes);
+// System administrator (UC-29, UC-31)
+app.use("/api/admin", adminRoutes);
 
 app.use("/api", (req, res) => {
   res.status(404).json({ error: "Not found" });

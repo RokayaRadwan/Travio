@@ -3,6 +3,7 @@ const express = require("express");
 const crypto = require("crypto");
 const prisma = require("../db");
 const requireAuth = require("../middleware/requireAuth");
+const { rejectAdmin } = require("../middleware/requireAdmin");
 const { requireTripMember, requireOrganizer } = require("../middleware/requireTripMember");
 const { validateTrip, normalizeEmail, parseId, EMAIL_RE } = require("../lib/validate");
 
@@ -38,7 +39,7 @@ router.get("/", async (req, res) => {
 // UC-08: the creator becomes the organizer. Trip and membership are saved
 // together (nested write = one transaction), so there is never a trip
 // without an organizer.
-router.post("/", async (req, res) => {
+router.post("/", rejectAdmin, async (req, res) => {
   const { data, errors } = validateTrip(req.body);
   if (errors) return res.status(400).json({ error: "Please fix the highlighted fields", fields: errors });
 

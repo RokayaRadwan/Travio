@@ -5,10 +5,11 @@ const prisma = require("../db");
 const requireAuth = require("../middleware/requireAuth");
 const { startSession, endSession } = require("../lib/session");
 const { validateRegistration, normalizeEmail } = require("../lib/validate");
+const { SUSPENDED_MESSAGE } = require("../lib/roles");
 
 const router = express.Router();
 const BCRYPT_ROUNDS = 10;
-const publicUser = { id: true, name: true, email: true };
+const publicUser = { id: true, name: true, email: true, role: true };
 
 router.post("/register", async (req, res) => {
   const { data, errors } = validateRegistration(req.body);
@@ -52,8 +53,11 @@ router.post("/login", async (req, res) => {
     return res.status(401).json({ error: "Email or password is incorrect" });
   }
 
+  // Checked after the password, so the message doesn't reveal which emails exist.
+  if (user.suspendedAt) return res.status(403).json({ error: SUSPENDED_MESSAGE, suspended: true });
+
   startSession(res, user.id);
-  res.json({ user: { id: user.id, name: user.name, email: user.email } });
+  res.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role } });
 });
 
 router.post("/logout", (req, res) => {
