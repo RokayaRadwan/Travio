@@ -16,6 +16,7 @@ export default function AddExpenseDialog({ tripId, members, meMembershipId, onSa
   const [amountText, setAmountText] = useState("");
   const [expenseDate, setExpenseDate] = useState(todayInput);
   const [category, setCategory] = useState("food");
+  const [categoryNote, setCategoryNote] = useState(""); // what "Other" means
   const [paidById, setPaidById] = useState(meMembershipId ?? members[0]?.membershipId);
   const [split, setSplit] = useState("equal");
   const [included, setIncluded] = useState(() => members.map((m) => m.membershipId)); // equal split
@@ -53,6 +54,7 @@ export default function AddExpenseDialog({ tripId, members, meMembershipId, onSa
     const problems = {};
     if (!description.trim()) problems.description = "Enter a description";
     if (!amount) problems.amount = "Enter an amount, e.g. 1500 or 1500.50";
+    if (category === "other" && !categoryNote.trim()) problems.categoryNote = "Say what kind of expense this is, e.g. Souvenirs";
     if (split === "equal" && !sharedBy.length) problems.shares = "Tick at least one member";
     if (split === "custom" && amount && !customMatches) {
       problems.shares = customValid ? "The shares must add up to the total" : "Enter each share as an amount, e.g. 300 or 300.50";
@@ -61,6 +63,7 @@ export default function AddExpenseDialog({ tripId, members, meMembershipId, onSa
     if (Object.keys(problems).length) return;
 
     const body = { description: description.trim(), amount, category, expenseDate, paidById, split };
+    if (category === "other") body.categoryNote = categoryNote.trim();
     if (split === "equal") body.memberIds = sharedBy.map((m) => m.membershipId);
     else body.shares = members.map((m, i) => ({ membershipId: m.membershipId, amount: customAmounts[i] }));
 
@@ -109,13 +112,21 @@ export default function AddExpenseDialog({ tripId, members, meMembershipId, onSa
         </div>
 
         <div className="exp-row">
-          <label className="exp-field">
-            <span className="exp-field__label">Category</span>
-            <select className="exp-input" value={category} onChange={(e) => setCategory(e.target.value)}>
+          <div className="exp-field">
+            <label className="exp-field__label" htmlFor="exp-category">Category</label>
+            <select id="exp-category" className="exp-input" value={category} onChange={(e) => setCategory(e.target.value)}>
               {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
             {fieldError("category")}
-          </label>
+            {category === "other" && (
+              <>
+                <input className="exp-input" value={categoryNote} onChange={(e) => setCategoryNote(e.target.value)}
+                  placeholder="What kind? e.g. Souvenirs" maxLength={40} aria-label="What kind of expense"
+                  aria-invalid={!!fields.categoryNote} autoFocus />
+                {fieldError("categoryNote")}
+              </>
+            )}
+          </div>
           <label className="exp-field">
             <span className="exp-field__label">Paid by</span>
             <select className="exp-input" value={paidById} onChange={(e) => setPaidById(Number(e.target.value))}>

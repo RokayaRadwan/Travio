@@ -23,7 +23,7 @@ export function ExpenseList({ expenses, onDelete }) {
         <li key={e.id} className="exp-item">
           <div className="exp-item__main">
             <div className="exp-item__title">
-              <b>{e.description}</b> <Pill tone="grey">{categoryLabel(e.category)}</Pill>
+              <b>{e.description}</b> <Pill tone="grey">{e.category === "other" && e.categoryNote ? e.categoryNote : categoryLabel(e.category)}</Pill>
             </div>
             <div className="exp-item__meta">
               {shortDate(e.expenseDate)} · Paid by {e.paidBy.name} ·{" "}

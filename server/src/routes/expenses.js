@@ -42,6 +42,7 @@ function publicExpense(expense, nameOf, me) {
     description: expense.description,
     amount: expense.amount,
     category: expense.category,
+    categoryNote: expense.categoryNote, // what "other" means, e.g. "Souvenirs"
     expenseDate: expense.expenseDate,
     paidBy: { membershipId: expense.paidById, name: nameOf(expense.paidById) },
     recordedBy: { membershipId: expense.recordedById, name: nameOf(expense.recordedById) },
@@ -65,6 +66,14 @@ function validateExpense(body, memberIds) {
   if (!isAmount(b.amount)) fields.amount = "Enter an amount greater than zero";
 
   if (!CATEGORIES.includes(b.category)) fields.category = "Choose a category";
+
+  // "Other" needs a short note saying what it was; other categories don't keep one.
+  let categoryNote = null;
+  if (b.category === "other") {
+    categoryNote = typeof b.categoryNote === "string" ? b.categoryNote.trim() : "";
+    if (!categoryNote) fields.categoryNote = "Say what kind of expense this is, e.g. Souvenirs";
+    else if (categoryNote.length > 40) fields.categoryNote = "Keep it under 40 characters";
+  }
 
   const expenseDate = new Date(b.expenseDate);
   if (!b.expenseDate || Number.isNaN(expenseDate.getTime())) fields.expenseDate = "Enter a valid date";
@@ -98,7 +107,7 @@ function validateExpense(body, memberIds) {
 
   if (Object.keys(fields).length) return { error: "Please fix the highlighted fields", fields };
   return {
-    data: { description, amount: b.amount, category: b.category, expenseDate, paidById: b.paidById, shares },
+    data: { description, amount: b.amount, category: b.category, categoryNote, expenseDate, paidById: b.paidById, shares },
   };
 }
 
@@ -140,7 +149,7 @@ router.get("/expenses", async (req, res) => {
 
 // ---------------------------------------------------------------------------
 // UC-22 Add expense.
-// Body: { description, amount, category, expenseDate, paidById,
+// Body: { description, amount, category, categoryNote (only for "other"), expenseDate, paidById,
 //         split: "equal", memberIds?: [membershipId]   (default: everyone)
 //      or split: "custom", shares: [{ membershipId, amount }] }
 // The expense and its shares are one nested write, which Prisma runs as a
@@ -159,6 +168,7 @@ router.post("/expenses", async (req, res) => {
       description: data.description,
       amount: data.amount,
       category: data.category,
+      categoryNote: data.categoryNote,
       expenseDate: data.expenseDate,
       shares: { create: data.shares },
     },
