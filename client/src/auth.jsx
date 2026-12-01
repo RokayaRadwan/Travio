@@ -40,7 +40,7 @@ export function AuthProvider({ children }) {
 export function RequireAuth({ children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <p className="page">Loading…</p>;
+  if (loading) return <p className="page-loading">Loading…</p>;
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
   return children;
 }
