@@ -1,17 +1,20 @@
-// Trip page (Trip.dc.html): header band, tabs, members (UC-12 remove member)
-// and the organizer's invite link card and dialog (UC-09).
-// Tabs without a backend yet are disabled with a "Coming soon" tooltip, and
-// the Budget and Balances cards are hidden until Rokaya's routes exist.
+// Trip page (Trip.dc.html): header band, tabs, members (UC-12 remove member),
+// the organizer's invite link card and dialog (UC-09), and the Expenses tab with
+// the Budget and Balances cards (Rokaya: UC-22 to UC-28).
+// Tabs without a screen yet are disabled with a "Coming soon" tooltip. To switch
+// one on: remove its `soon: true` below and add its panel in renderPanel().
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../authContext";
 import AppHeader from "../components/AppHeader.jsx";
 import { Avatar, AvatarStack } from "../components/Avatar.jsx";
+import BalancesCard from "../components/BalancesCard.jsx";
 import { Button } from "../components/Button.jsx";
 import Card from "../components/Card.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import CopyLink from "../components/CopyLink.jsx";
+import ExpensesPanel from "../components/ExpensesPanel.jsx";
 import Icon from "../components/Icon.jsx";
 import InviteDialog from "../components/InviteDialog.jsx";
 import Pill from "../components/Pill.jsx";
@@ -25,10 +28,11 @@ import "./Trip.css";
 const TABS = [
   { id: "itinerary", label: "Itinerary", soon: true },
   { id: "decisions", label: "Decisions", soon: true },
-  { id: "expenses", label: "Expenses", soon: true },
+  { id: "expenses", label: "Expenses" },
   { id: "documents", label: "Documents", soon: true },
   { id: "members", label: "Members" },
 ];
+const TAB_IDS = TABS.filter((t) => !t.soon).map((t) => t.id);
 
 const shortDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const weekdayDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
@@ -86,6 +90,9 @@ export default function Trip() {
   const [removing, setRemoving] = useState(null); // member awaiting confirmation
   const [removeBusy, setRemoveBusy] = useState(false);
   const [removeError, setRemoveError] = useState("");
+  // Selected tab; ?tab=expenses opens a tab directly, so a reload keeps it.
+  const [tab, setTab] = useState(() => (TAB_IDS.includes(params.get("tab")) ? params.get("tab") : "members"));
+  const [moneyVersion, setMoneyVersion] = useState(0); // bumped after expense changes to refresh balances
   useTitle(trip?.name || "Trip");
 
   const load = useCallback(() => {
@@ -105,6 +112,11 @@ export default function Trip() {
   useEffect(() => {
     if (params.get("invite")) setParams({}, { replace: true });
   }, [params, setParams]);
+
+  function selectTab(id) {
+    setTab(id);
+    setParams(id === "members" ? {} : { tab: id }, { replace: true });
+  }
 
   async function confirmRemove() {
     setRemoveBusy(true);
@@ -141,6 +153,55 @@ export default function Trip() {
 
   const band = bandFor(trip.id);
   const latestInvite = invites?.[0];
+  const meMembershipId = trip.members.find((m) => m.userId === user?.id)?.membershipId;
+
+  function renderPanel() {
+    if (tab === "expenses") {
+      return (
+        <ExpensesPanel tripId={trip.id} members={trip.members} meMembershipId={meMembershipId}
+          onChanged={() => setMoneyVersion((v) => v + 1)} />
+      );
+    }
+    return (
+      <MembersPanel
+        trip={trip}
+        invites={invites}
+        isOrganizer={isOrganizer}
+        meId={user?.id}
+        onInvite={() => setInviteOpen(true)}
+        onRemove={(m) => { setRemoveError(""); setRemoving(m); }}
+      />
+    );
+  }
+
+  function renderSide() {
+    if (tab === "expenses") {
+      return (
+        <aside className="trip-side">
+          <BalancesCard tripId={trip.id} meMembershipId={meMembershipId} version={moneyVersion} />
+        </aside>
+      );
+    }
+    if (!isOrganizer) return null;
+    return (
+      <aside className="trip-side">
+        <Card className="trip-side-card">
+          <h2 className="trip-card-title">Invite link</h2>
+          <p className="trip-side-card__text">Each link works for one person and expires after 7 days.</p>
+          {latestInvite ? (
+            <>
+              <CopyLink link={latestInvite.link} />
+              <button type="button" className="trip-side-card__more" onClick={() => setInviteOpen(true)}>
+                Manage invitations{invites.length > 1 ? ` (${invites.length} pending)` : ""}
+              </button>
+            </>
+          ) : (
+            <Button block onClick={() => setInviteOpen(true)}>Create invite link</Button>
+          )}
+        </Card>
+      </aside>
+    );
+  }
 
   return (
     <>
@@ -174,40 +235,15 @@ export default function Trip() {
           </div>
 
           <div className="trip-tabs">
-            <Tabs label="Trip sections" idPrefix="trip" tabs={TABS} active="members" />
+            <Tabs label="Trip sections" idPrefix="trip" tabs={TABS} active={tab} onChange={selectTab} />
           </div>
         </section>
 
         <section className="trip-wrap trip-body">
-          <Card className="trip-main" id="trip-panel" role="tabpanel" aria-labelledby="trip-members">
-            <MembersPanel
-              trip={trip}
-              invites={invites}
-              isOrganizer={isOrganizer}
-              meId={user?.id}
-              onInvite={() => setInviteOpen(true)}
-              onRemove={(m) => { setRemoveError(""); setRemoving(m); }}
-            />
+          <Card className="trip-main" id="trip-panel" role="tabpanel" aria-labelledby={`trip-${tab}`}>
+            {renderPanel()}
           </Card>
-
-          {isOrganizer && (
-            <aside className="trip-side">
-              <Card className="trip-side-card">
-                <h2 className="trip-card-title">Invite link</h2>
-                <p className="trip-side-card__text">Each link works for one person and expires after 7 days.</p>
-                {latestInvite ? (
-                  <>
-                    <CopyLink link={latestInvite.link} />
-                    <button type="button" className="trip-side-card__more" onClick={() => setInviteOpen(true)}>
-                      Manage invitations{invites.length > 1 ? ` (${invites.length} pending)` : ""}
-                    </button>
-                  </>
-                ) : (
-                  <Button block onClick={() => setInviteOpen(true)}>Create invite link</Button>
-                )}
-              </Card>
-            </aside>
-          )}
+          {renderSide()}
         </section>
       </main>
 

@@ -1,0 +1,76 @@
+/* Expenses tab, Add expense dialog and Budget/Balances cards (Rokaya). */
+
+/* ---------- Expense list ---------- */
+.exp-total { font-weight: 500; opacity: 0.7; }
+.exp-empty { margin: 16px 0 4px; color: #5b6b6e; }
+
+.exp-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.exp-item {
+  display: flex; align-items: center; gap: 16px;
+  padding: 14px 0; border-top: 1px solid rgba(16, 38, 43, 0.1);
+}
+.exp-item__main { flex: 1; min-width: 0; }
+.exp-item__title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.exp-item__meta { margin-top: 2px; font-size: 0.9rem; color: #5b6b6e; }
+.exp-item__amount { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.exp-item__delete, .exp-link-btn {
+  background: none; border: 0; padding: 4px 2px; cursor: pointer;
+  font: inherit; font-size: 0.9rem; color: #0f766e; text-decoration: underline;
+}
+.exp-item__delete { color: #b42318; }
+.exp-link-btn:disabled { opacity: 0.5; cursor: default; }
+
+/* ---------- Add expense form ---------- */
+.exp-form { display: grid; gap: 14px; }
+.exp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 520px) { .exp-row { grid-template-columns: 1fr; } }
+.exp-field { display: grid; gap: 6px; min-width: 0; }
+.exp-field__label { font-size: 0.85rem; font-weight: 600; }
+.exp-input {
+  width: 100%; box-sizing: border-box; padding: 10px 12px;
+  font: inherit; border: 1px solid rgba(16, 38, 43, 0.25); border-radius: 10px; background: #fff;
+}
+.exp-input:focus { outline: 2px solid #0f766e; outline-offset: 1px; }
+.exp-input[aria-invalid="true"] { border-color: #b42318; }
+.exp-field__error { margin: 0; font-size: 0.85rem; color: #b42318; }
+
+.exp-split { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; }
+.exp-seg { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(16, 38, 43, 0.07); width: fit-content; }
+.exp-seg__btn {
+  border: 0; background: none; padding: 7px 14px; border-radius: 999px;
+  font: inherit; font-size: 0.9rem; cursor: pointer;
+}
+.exp-seg__btn--on { background: #10262b; color: #fff; }
+.exp-split__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.exp-split__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.exp-split__who { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.exp-split__who input { width: 18px; height: 18px; }
+.exp-split__amt { font-variant-numeric: tabular-nums; color: #5b6b6e; }
+.exp-split__input { width: 130px; text-align: right; }
+.exp-split__total { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 600; color: #b42318; }
+.exp-split__total--ok { color: #0f766e; }
+
+.exp-actions { display: flex; justify-content: flex-end; align-items: center; gap: 16px; margin-top: 4px; }
+
+/* ---------- Budget and Balances cards ---------- */
+.trip-side-card + .trip-side-card { margin-top: 16px; }
+.bal-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.bal-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 8px 0; border-top: 1px solid rgba(16, 38, 43, 0.08);
+}
+.bal-amt { font-variant-numeric: tabular-nums; white-space: nowrap; color: #5b6b6e; }
+.bal-amt--owed { color: #0f766e; font-weight: 600; }
+.bal-amt--owes { color: #b42318; font-weight: 600; }
+.bal-sub { margin: 18px 0 0; font-size: 0.95rem; }
+.bal-note { margin: 12px 0 0; font-size: 0.85rem; color: #5b6b6e; }
+
+.bal-budgets { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 14px; }
+.bal-budget__row { display: flex; justify-content: space-between; gap: 8px; font-size: 0.9rem; }
+.bal-budget__nums { font-variant-numeric: tabular-nums; color: #5b6b6e; }
+.bal-bar { height: 8px; margin-top: 6px; border-radius: 999px; background: rgba(16, 38, 43, 0.1); overflow: hidden; }
+.bal-bar__fill { display: block; height: 100%; border-radius: inherit; background: #0f766e; }
+.bal-budget--warning .bal-bar__fill { background: #e9a23b; }
+.bal-budget--over .bal-bar__fill { background: #b42318; }
+.bal-budget__alert { margin: 6px 0 0; font-size: 0.85rem; color: #9a5b00; }
+.bal-budget--over .bal-budget__alert { color: #b42318; }
