@@ -25,6 +25,20 @@
 .trip-band__meta { font-size: 16px; color: var(--sand-text); margin-top: 10px; }
 .trip-band__desc { font-size: 15px; line-height: 1.55; color: var(--sand-text); margin-top: 10px; max-width: 620px; }
 .trip-band__people { position: relative; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.trip-band__edit {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.trip-band__edit:hover { background: var(--bg); }
+.trip-edit-form { display: flex; flex-direction: column; gap: 16px; }
+.trip-edit-form__dates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .trip-tabs { margin-top: 24px; }
 
 /* Body */
@@ -84,4 +98,5 @@
   .trip-band { border-radius: var(--r-lg); padding-top: 24px; padding-bottom: 64px; }
   .trip-band__sun { width: 80px; height: 80px; right: 16px; top: 12px; }
   .trip-tabs .tabs__tab { padding: 10px 14px; }
+  .trip-edit-form__dates { grid-template-columns: 1fr; }
 }

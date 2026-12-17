@@ -1,4 +1,4 @@
-// UC-06 View my trips, UC-08 Create trip, UC-09 Invite members, UC-12 Remove member.
+// UC-06 View my trips, UC-08 Create trip, UC-09 Invite members, UC-11 Edit trip details, UC-12 Remove member.
 const express = require("express");
 const crypto = require("crypto");
 const prisma = require("../db");
@@ -82,6 +82,29 @@ router.get("/:tripId", requireTripMember, async (req, res) => {
         role: m.role,
         joinedAt: m.joinedAt,
       })),
+    },
+  });
+});
+
+// UC-11: organizer edits the trip's name, destination, dates and description (FR-16).
+router.put("/:tripId", requireTripMember, requireOrganizer, async (req, res) => {
+  const { data, errors } = validateTrip(req.body);
+  if (errors) return res.status(400).json({ error: "Please fix the highlighted fields", fields: errors });
+
+  const trip = await prisma.trip.update({
+    where: { id: req.tripId },
+    data,
+  });
+
+  res.json({
+    trip: {
+      id: trip.id,
+      name: trip.name,
+      destination: trip.destination,
+      description: trip.description,
+      startDate: trip.startDate,
+      endDate: trip.endDate,
+      role: req.membership.role,
     },
   });
 });
