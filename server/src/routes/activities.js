@@ -6,7 +6,7 @@
 const express = require("express");
 const prisma = require("../db");
 const requireAuth = require("../middleware/requireAuth");
-const { requireTripMember, requireOrganizer } = require("../middleware/requireTripMember");
+const { requireTripMember } = require("../middleware/requireTripMember");
 const { parseId } = require("../lib/validate");
 const { isActive } = require("../lib/members");
 
@@ -105,6 +105,15 @@ function cleanActivity(data) {
   };
 }
 
+// What a participant gets if they add, edit or delete an activity through the API (FR-24, UC-14 E1)
+const ORGANIZER_ONLY = "Only the organizer can add or change activities directly. Propose it instead.";
+
+// Use after requireTripMember. Same check as requireOrganizer, but the message says what to do instead.
+function requireActivityEditor(req, res, next) {
+  if (req.membership.role !== "organizer") return res.status(403).json({ error: ORGANIZER_ONLY });
+  next();
+}
+
 // For routes on one activity (no :tripId in the URL): loads the activity and
 // checks that the logged-in user is the organizer of its trip. Non-members get
 // 404, like a missing activity, so ids can't be probed (NFR-03).
@@ -115,11 +124,9 @@ async function requireActivityOrganizer(req, res, next) {
     ? await prisma.membership.findUnique({ where: { tripId_userId: { tripId: activity.tripId, userId: req.user.id } } })
     : null;
   if (!activity || !isActive(membership)) return res.status(404).json({ error: "This activity no longer exists" });
-  if (membership.role !== "organizer") {
-    return res.status(403).json({ error: "Only the organizer can add or change activities directly. Propose it instead." });
-  }
   req.activity = activity;
-  next();
+  req.membership = membership;
+  requireActivityEditor(req, res, next);
 }
 
 // ---------- routes ----------
@@ -144,7 +151,7 @@ router.get("/trips/:tripId/itinerary", requireAuth, requireTripMember, async (re
 });
 
 // UC-14 Add activity (FR-24, FR-25, FR-26)
-router.post("/trips/:tripId/activities", requireAuth, requireTripMember, requireOrganizer, async (req, res) => {
+router.post("/trips/:tripId/activities", requireAuth, requireTripMember, requireActivityEditor, async (req, res) => {
   const trip = await prisma.trip.findUnique({ where: { id: req.tripId } });
 
   const errors = validateActivity(req.body, trip);
@@ -196,4 +203,4 @@ router.delete("/activities/:id", requireAuth, requireActivityOrganizer, async (r
 module.exports = router;
 
 // Shared with routes/proposals.js (proposals use the same checks as activities)
-module.exports.helpers = { validateActivity, cleanActivity, overlaps, timeRange, tripDays };
+module.exports.helpers = { validateActivity, cleanActivity, overlaps, timeRange, tripDays, requireActivityEditor };
