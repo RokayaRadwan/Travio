@@ -63,6 +63,7 @@ model Membership {
   role      String    @default("participant") // "organizer" | "participant"
   joinedAt  DateTime  @default(now())
   removedAt DateTime? // set when the organizer removes them (UC-12); kept so past expenses still add up (FR-59)
+  personalBudget Int? // piastres; this member's private limit for their own shares (FR-56, UC-27). Only they see it
 
   trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -193,15 +194,30 @@ model Expense {
   category     String // "accommodation" | "food" | "transport" | "entertainment" | "other"
   categoryNote String? // what "other" means, typed by the member, e.g. "Souvenirs"
   expenseDate  DateTime
-  receiptPath  String?
+  receiptPath  String? // unused: receipts are in the Receipt table (FR-44)
   createdAt    DateTime @default(now())
 
   trip       Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
   paidBy     Membership     @relation("ExpensePaidBy", fields: [paidById], references: [id], onDelete: Cascade)
   recordedBy Membership     @relation("ExpenseRecordedBy", fields: [recordedById], references: [id], onDelete: Cascade)
   shares     ExpenseShare[]
+  receipt    Receipt?
 
   @@index([tripId])
+}
+
+// FR-44: one receipt per expense, stored in the database like trip documents (UC-21).
+// Deleted with its expense.
+model Receipt {
+  id         Int      @id @default(autoincrement())
+  expenseId  Int      @unique
+  name       String // the file's name, cleaned (lib/documents.js)
+  mimeType   String // "image/jpeg" | "image/png" | "application/pdf"
+  size       Int // bytes
+  data       Bytes // never select this for a list
+  createdAt  DateTime @default(now())
+
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
 }
 
 model ExpenseShare {
