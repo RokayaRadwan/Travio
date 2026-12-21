@@ -56,11 +56,12 @@ model Trip {
 }
 
 model Membership {
-  id       Int      @id @default(autoincrement())
-  tripId   Int
-  userId   Int
-  role     String   @default("participant") // "organizer" | "participant"
-  joinedAt DateTime @default(now())
+  id        Int       @id @default(autoincrement())
+  tripId    Int
+  userId    Int
+  role      String    @default("participant") // "organizer" | "participant"
+  joinedAt  DateTime  @default(now())
+  removedAt DateTime? // set when the organizer removes them (UC-12); kept so past expenses still add up (FR-59)
 
   trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
