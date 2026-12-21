@@ -53,6 +53,7 @@ model Trip {
   expenses    Expense[]
   budgets     Budget[]
   repayments  Repayment[]
+  documents   Document[]
 }
 
 model Membership {
@@ -72,6 +73,7 @@ model Membership {
   expenseShares      ExpenseShare[]
   repaymentsSent     Repayment[]    @relation("RepaymentFrom")
   repaymentsReceived Repayment[]    @relation("RepaymentTo")
+  documents          Document[]
 
   @@unique([tripId, userId]) // one membership per person per trip
 }
@@ -156,6 +158,25 @@ model Vote {
   membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
 
   @@unique([proposalId, membershipId])
+}
+
+// A file shared with the trip: a ticket, booking confirmation or photo (UC-21).
+// The file itself is stored here, not on a laptop's disk, because the team shares
+// one database: whoever runs the app can open every document. At most 5 MB each.
+model Document {
+  id           Int      @id @default(autoincrement())
+  tripId       Int
+  uploadedById Int
+  name         String // the file's original name
+  mimeType     String // "image/jpeg" | "image/png" | "application/pdf"
+  size         Int // bytes
+  data         Bytes // never select this for a list
+  createdAt    DateTime @default(now())
+
+  trip       Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  uploadedBy Membership @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
 }
 
 // ---------------------------------------------------------------------------
