@@ -5,22 +5,26 @@ React + Vite client, Node.js + Express API, PostgreSQL on Supabase through Prism
 
 ## Setup (first time)
 
-You need Node.js LTS and Git (`node -v`, `npm -v`, `git --version` should all print a version),
-and the team's Supabase database password (ask in the group chat; never commit it).
+You need Node.js LTS and Git (`node -v`, `npm -v`, `git --version` should all print a version).
 
 ```bash
 git clone https://github.com/RokayaRadwan/Travio.git
 cd Travio/server
 npm install
-cp .env.example .env          # Windows: copy .env.example .env
 ```
 
-Open `server/.env` and fill in `DATABASE_URL` and `DIRECT_URL`. Copy both from the Supabase
-dashboard: the project → **Connect** → **ORMs** → **Prisma**, then put the password in
-place of `[YOUR-PASSWORD]`. Then:
+The server needs a `server/.env` file with the database connection:
+
+- **Marking the submission:** use the `.env` file submitted with the code. Put it in the
+  `server` folder, next to `package.json`. Nothing in it needs changing.
+- **Team members:** run `cp .env.example .env` (Windows: `copy .env.example .env`), then fill in
+  `DATABASE_URL` and `DIRECT_URL` from the Supabase dashboard: the project → **Connect** →
+  **ORMs** → **Prisma**, with the database password in place of `[YOUR-PASSWORD]`. Never commit `.env`.
+
+Then:
 
 ```bash
-npx prisma migrate deploy     # applies any migrations the shared database doesn't have yet
+npx prisma migrate deploy     # applies any migrations the database doesn't have yet (none: does nothing)
 npx prisma generate           # builds the Prisma client for your machine
 npm run seed                  # test users + a test trip (safe to rerun)
 npm run dev                   # API on http://localhost:3000
@@ -43,11 +47,11 @@ All three of us use **one** Supabase database, so anything you do to it, everyon
 
 - **Never** run `npx prisma migrate reset`, `npx prisma db push` or `migrate dev` with
   `--force`. They can wipe everyone's data. If Prisma ever asks "Do you want to reset the
-  database?", answer **no** and ask in the group chat.
+  database?", answer **no** and ask the other team members.
 - **Changing the schema:** edit `schema.prisma` on your branch, then create the migration
   file without applying it: `npx prisma migrate dev --create-only --name <what-changed>`.
   Commit it in its own small PR. After the PR is merged, the person who merged it runs
-  `npx prisma migrate deploy` once and posts in the group chat.
+  `npx prisma migrate deploy` once and tells the other team members.
 - Test data you create (trips, users, expenses) is visible to the others. Use your own
   test accounts, and never put real passwords or personal data in.
 - Every table has Row Level Security turned on with no policies. That blocks Supabase's
@@ -64,7 +68,8 @@ All three of us use **one** Supabase database, so anything you do to it, everyon
 
 "Alexandria weekend" starts a week after you first run the seed, so proposals can still be made
 for it. Once it has started, run `npm run seed` again: it moves the trip, its activities and its
-proposals a week ahead, and opens the sample proposal "Sunset boat ride" again.
+proposals so the trip starts a week from that day, and opens the sample proposal "Sunset boat
+ride" again. While the trip hasn't started, rerunning the seed changes nothing.
 
 ### Administrators
 
@@ -81,28 +86,92 @@ A suspended account is logged out on its next request and can't log in until an 
 
 ## Demo flow
 
+Use two windows side by side: a normal one for the organizer and a private one for the
+participant. Changes in one appear in the other without reloading.
+
+**Accounts and trips**
+
 1. Register a new account (or log in as the organizer).
-2. Create a trip — you become its organizer.
-3. On the trip page, create an invite link and copy it.
-4. Open the link in a private window, create a second account, and join.
-5. Both users now see the trip under **My trips**. *(Itinerary and expenses: see below.)*
+2. Create a trip. You become its organizer.
+3. On the trip page, select **Invite**. The dialog shows the invite link; copy it.
+4. Open the link in a private window, create a second account, and select **Join trip**.
+5. Both users now see the trip under **My trips**.
+
+To skip steps 1 to 5, log in as `organizer@travio.test` and, in the private window,
+`participant@travio.test`, and open "Alexandria weekend".
+
+**Itinerary and proposals**
+
+6. Organizer, **Itinerary** tab: add an activity. Add a second one at an overlapping time to see
+   the overlap warning, then select **Continue anyway**.
+7. Participant, **Decisions** tab: propose an activity for a later day of the trip. It appears on
+   the organizer's screen.
+8. Participant: vote Yes. Organizer: approve it. It joins the itinerary, marked
+   "Proposed by" the participant.
+9. **Documents** tab: upload a JPG, PNG or PDF (for example a ticket), then open it from the
+   other window.
+
+**Expenses and budgets**
+
+10. Organizer, **Expenses** tab: **Set budgets**, for example Food EGP 2,000 with the alert at 80%.
+11. Organizer: **Add expense**, Food, EGP 1,700, split equally, with a receipt photo. The message
+    "Food has reached 85% of its budget" appears; the participant sees the expense, its
+    **Receipt** link and the new balances.
+12. Participant: **Set my budget**, for example EGP 500. Only the participant sees this card.
+13. Participant: select **Record** on the suggested repayment. Both members show as settled.
+
+**Administration**
+
+14. Log in as `admin@travio.test`. The admin area opens with the system health.
+15. **Users**: search for the participant, select **Suspend**, then **Suspend account**. The
+    participant's window logs out on its next request. Select **Restore** to undo it.
 
 ## Project structure
 
 ```
 client/src/
+  App.jsx, main.jsx                  routes and start-up
   api.js, auth.jsx, authContext.js   fetch helper, session state, RequireAuth
-  pages/                             Login, Register, Home, CreateTrip, Trip, Join
+  pages/                             Landing, Login, Register, Home, CreateTrip, Trip, Join, NotFound
+  pages/admin/                       admin area: system health and user accounts (UC-29, UC-31)
+  itinerary/                         Itinerary and Decisions tabs, activity form (Jana)
+  components/                        shared UI (Dialog, Button, Card, Tabs, toasts), the trip's
+                                     dialogs (invite, edit trip), DocumentsPanel (Jana), and the
+                                     Expenses tab: ExpensesPanel, AddExpenseDialog, BalancesCard,
+                                     BudgetDialog, PersonalBudgetDialog (Rokaya)
+  lib/                               money formatting, live updates (useTripLive), small hooks
+  styles/tokens.css                  colours, type and spacing
 server/
+  index.js                           starts the API and live updates on port 3000
   prisma/schema.prisma               shared schema — change only in its own PR
-  prisma/seed.js
+  prisma/migrations/                 every database change, applied with migrate deploy
+  prisma/seed.js                     test accounts and the sample trip
+  scripts/make-admin.js              npm run make-admin -- someone@example.com
   src/app.js                         Express app and route mounting
-  src/middleware/                    requireAuth, requireTripMember, requireOrganizer
-  src/routes/                        auth.js, trips.js, invitations.js
-  src/lib/                           validation, session cookie
+  src/middleware/                    requireAuth, requireTripMember, requireOrganizer, requireAdmin
+  src/routes/                        auth, trips, invitations, activities, proposals, documents,
+                                     expenses, admin
+  src/lib/                           validation, session cookie, money, members, roles, documents
   src/live.js                        live updates (Socket.IO)
   test/                              npm test (node --test)
 ```
+
+## Running the tests
+
+```bash
+cd server
+npm test
+```
+
+This runs every `*.test.js` file in `server/test/` with Node's built-in test runner: unit tests
+for money, validation, roles, documents, activities, the seed dates and the personal budget, and
+integration tests for removing a member and for live updates. None of them use the database, so
+they are safe to run any time. The last lines should say `# fail 0`.
+
+To check the client code: `cd client` and `npm run lint`.
+
+The manual system tests, TC-01 to TC-30, are in Chapter 7 of the project document.
+
 
 ## Writing a trip-scoped route
 
@@ -211,7 +280,7 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 - Never commit to `main`; branch per feature (`fouad/…`, `jana/…`, `rokaya/…`) and open a PR.
 - Reviews: Fouad → Jana, Jana → Rokaya, Rokaya → Fouad.
 - `git pull origin main` at the start of every session.
-- Schema changes go in their own small PR, announced in the group chat.
+- Schema changes go in their own small PR, announced to the other team members.
 
 ## What works / what's incomplete
 
@@ -234,6 +303,24 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 | UC-19 Vote on proposal | Working |
 | UC-20 Decide on proposal | Working |
 | UC-21 Manage trip documents | Working — upload, open and download (no delete yet) |
+| UC-22 Add expense | Working — equal or custom split, a receipt (JPG, PNG or PDF up to 5 MB), budget alerts on screen (no alert email) |
+| UC-23 Edit or delete expense | Working — the recorder or the organizer; locked once someone in it has been removed |
+| UC-24 View expenses | Working — filters by category and person; live updates |
+| UC-25 View budget and balances | Working — budget bars, balances, fewest-transfer repayments |
+| UC-26 Set trip and category budgets | Working — organizer only; alert level 1–100% |
+| UC-27 Set personal budget | Working — seen only by its owner |
+| UC-28 Record repayment | Working — the full suggested amount (partial amounts and deleting a repayment: not started) |
 | UC-29 Manage user accounts | Working — search, suspend, restore (no "resend verification" until FR-02) |
 | UC-31 Monitor system health | Partial — API and database checked; email, maps and weather not connected yet |
 | UC-03, UC-05, UC-07, UC-17, UC-30 | Not started (Later; UC-30 waits for open question 3) |
+
+## Known issues
+
+- No emails are sent yet: no verification, invitation or budget alert emails (FR-02, FR-13, FR-54).
+- A suspended user who reloads the page is logged out without being told why (NFR-09).
+- If a session expires while a page is open, the app shows "Please log in" instead of opening
+  the login screen.
+- Shortening a trip's dates hides the activities on the removed days, without a warning.
+- A repayment can only be recorded for the full suggested amount, and can't be deleted (FR-51).
+- Trip documents can't be deleted yet.
+- Trip details and the member list don't update live; reload to see another member's change.
