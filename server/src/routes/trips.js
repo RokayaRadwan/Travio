@@ -7,6 +7,7 @@ const { rejectAdmin } = require("../middleware/requireAdmin");
 const { requireTripMember, requireOrganizer } = require("../middleware/requireTripMember");
 const { validateTrip, normalizeEmail, parseId, EMAIL_RE } = require("../lib/validate");
 const { ACTIVE, isActive, removalError, balanceOf } = require("../lib/members");
+const { stopTripUpdates } = require("../live");
 
 const router = express.Router();
 const INVITE_DAYS = 7;
@@ -170,6 +171,7 @@ router.delete("/:tripId/invitations/:invitationId", requireTripMember, requireOr
 router.delete("/:tripId/members/:membershipId", requireTripMember, requireOrganizer, async (req, res) => {
   const membershipId = parseId(req.params.membershipId);
 
+  let removedUserId = null;
   const problem = await prisma.$transaction(async (tx) => {
     const target = membershipId ? await tx.membership.findUnique({ where: { id: membershipId } }) : null;
     const inThisTrip = isActive(target) && target.tripId === req.tripId;
@@ -181,10 +183,12 @@ router.delete("/:tripId/members/:membershipId", requireTripMember, requireOrgani
     await tx.membership.update({ where: { id: target.id }, data: { removedAt: new Date() } });
     // Their votes no longer count on proposals that are still open.
     await tx.vote.deleteMany({ where: { membershipId: target.id, proposal: { status: "open" } } });
+    removedUserId = target.userId;
     return null;
   });
 
   if (problem) return res.status(problem.status).json({ error: problem.error });
+  stopTripUpdates(removedUserId, req.tripId);
   res.status(204).end();
 });
 

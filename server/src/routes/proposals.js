@@ -9,6 +9,7 @@ const requireAuth = require("../middleware/requireAuth");
 const { requireTripMember } = require("../middleware/requireTripMember");
 const { parseId } = require("../lib/validate");
 const { ACTIVE, isActive } = require("../lib/members");
+const { tellTrip } = require("../live");
 const { validateActivity, cleanActivity, overlaps, timeRange, tripDays } =
   require("./activities").helpers;
 
@@ -27,38 +28,48 @@ function todayLocal() {
 const router = express.Router();
 
 
-// Approves a proposal and adds its activity to the itinerary (FR-38).
-// Returns the message to show the organizer.
-async function approve(proposal, trip, status) {
-  if (!tripDays(trip).includes(proposal.day)) {
-    // FR-38 invalid case: the trip dates changed, so the activity cannot be added
-    await prisma.proposal.update({
-      where: { id: proposal.id },
+// Decides an open proposal and, if it's approved, adds its activity to the itinerary (FR-38).
+// Returns the message to show the organizer, or null if it was already decided.
+// Several members can open the trip at the same moment, so only the request that
+// changes the status from "open" goes on; the others would add the activity again.
+async function settle(proposal, trip, status) {
+  const approved = status.startsWith("approved");
+  // FR-38 invalid case: the trip dates changed, so the activity cannot be added
+  const fits = tripDays(trip).includes(proposal.day);
+
+  // Save the decision and the new activity together, so one never exists without the other
+  const decided = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.proposal.updateMany({
+      where: { id: proposal.id, status: "open" },
       data: { status, decidedAt: new Date() },
     });
-    return "Approved activity could not be added: its day is outside the trip dates";
-  }
-  // Save the decision and the new activity together, so one never exists without the other
-  await prisma.$transaction(async (tx) => {
-    const activity = await tx.activity.create({
-      data: {
-        tripId: proposal.tripId,
-        name: proposal.name,
-        day: proposal.day,
-        startTime: proposal.startTime,
-        durationMin: proposal.durationMin,
-        place: proposal.place,
-        notes: proposal.notes,
-        links: proposal.links,
-        proposedBy: proposal.proposedBy,
-      },
-    });
-    await tx.proposal.update({
-      where: { id: proposal.id },
-      data: { status, decidedAt: new Date(), activityId: activity.id },
-    });
+    if (claimed.count !== 1) return false;
+    if (approved && fits) {
+      const activity = await tx.activity.create({
+        data: {
+          tripId: proposal.tripId,
+          name: proposal.name,
+          day: proposal.day,
+          startTime: proposal.startTime,
+          durationMin: proposal.durationMin,
+          place: proposal.place,
+          notes: proposal.notes,
+          links: proposal.links,
+          proposedBy: proposal.proposedBy,
+        },
+      });
+      await tx.proposal.update({ where: { id: proposal.id }, data: { activityId: activity.id } });
+    }
+    return true;
   });
-  return "Proposal approved and added to the itinerary";
+  if (!decided) return null;
+
+  tellTrip(proposal.tripId, "proposal:decided");
+  if (approved && fits) tellTrip(proposal.tripId, "activity:added");
+  if (!approved) return "Proposal rejected";
+  return fits
+    ? "Proposal approved and added to the itinerary"
+    : "Approved activity could not be added: its day is outside the trip dates";
 }
 
 // FR-37: proposals past their deadline without an organizer decision are decided by the votes.
@@ -71,13 +82,7 @@ async function settleExpired(trip) {
   for (const p of expired) {
     const yes = p.votes.filter((v) => v.value === "yes").length;
     const no = p.votes.length - yes;
-    if (yes > no) await approve(p, trip, "approved_by_vote");
-    else {
-      await prisma.proposal.update({
-        where: { id: p.id },
-        data: { status: "rejected_by_vote", decidedAt: new Date() },
-      });
-    }
+    await settle(p, trip, yes > no ? "approved_by_vote" : "rejected_by_vote");
   }
 }
 
@@ -167,6 +172,7 @@ router.post("/trips/:tripId/proposals", requireAuth, requireTripMember, async (r
       deadline: new Date(`${data.day}T00:00:00`), // 00:00 on the activity's day (local time)
     },
   });
+  tellTrip(trip.id, "proposal:created");
   res.status(201).json(proposal);
 });
 
@@ -208,6 +214,7 @@ router.post("/proposals/:id/vote", requireAuth, async (req, res) => {
     update: { value },
     create: { proposalId: proposal.id, membershipId: req.membership.id, value },
   });
+  tellTrip(proposal.tripId, "vote:cast");
   res.json({ message: "Vote recorded" });
 });
 
@@ -224,18 +231,12 @@ router.post("/proposals/:id/decide", requireAuth, async (req, res) => {
   if (proposal.status !== "open") {
     return res.status(409).json({ error: "This proposal has already been decided" });
   }
-  if (req.body.decision === "approve") {
-    const message = await approve(proposal, proposal.trip, "approved_by_organizer");
-    return res.json({ message });
-  }
-  if (req.body.decision === "reject") {
-    await prisma.proposal.update({
-      where: { id: proposal.id },
-      data: { status: "rejected_by_organizer", decidedAt: new Date() },
-    });
-    return res.json({ message: "Proposal rejected" });
-  }
-  res.status(400).json({ error: "Choose Approve or Reject" });
+  const status = { approve: "approved_by_organizer", reject: "rejected_by_organizer" }[req.body.decision];
+  if (!status) return res.status(400).json({ error: "Choose Approve or Reject" });
+
+  const message = await settle(proposal, proposal.trip, status);
+  if (!message) return res.status(409).json({ error: "This proposal has already been decided" });
+  res.json({ message });
 });
 
 module.exports = router;

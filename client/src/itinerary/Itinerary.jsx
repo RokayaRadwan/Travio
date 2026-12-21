@@ -5,7 +5,7 @@
 // Changes for the merge: the trip page now owns the header and tabs, real login
 // replaces the "Viewing as" picker and x-user headers, messages are toasts, and
 // Delete uses a styled confirm dialog instead of window.confirm.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../components/Button.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import Icon from "../components/Icon.jsx";
@@ -14,39 +14,44 @@ import ActivityForm from "./ActivityForm";
 import { EMPTY_FORM, dayLabel, durationLabel, endTime, linkList, shortLink } from "./helpers";
 import "./Itinerary.css";
 
-export default function Itinerary({ tripId, isOrganizer, onPropose }) {
+export default function Itinerary({ tripId, isOrganizer, onPropose, version }) {
   const [data, setData] = useState(null);          // { trip, days, activities }
   const [loadError, setLoadError] = useState("");
   const [selectedDay, setSelectedDay] = useState("");
   const [form, setForm] = useState(null);           // null = form closed
   const [pendingDelete, setPendingDelete] = useState(null);
+  const lastRequest = useRef(0);
   const toast = useToast();
 
-  async function load(dayToShow) {
+  // background = a live update: if it fails, keep what's on the screen.
+  async function load({ background = false } = {}) {
+    const request = ++lastRequest.current;
     try {
       const res = await fetch(`/api/trips/${tripId}/itinerary`);
       const body = await res.json();
+      if (request !== lastRequest.current) return; // a newer load has started
       if (!res.ok) {
-        setLoadError(body.error || "Couldn't load the itinerary. Please try again.");
+        if (!background) setLoadError(body.error || "Couldn't load the itinerary. Please try again.");
         return;
       }
+      setLoadError("");
       setData(body);
       const today = new Date().toISOString().slice(0, 10);
       setSelectedDay((current) =>
-        dayToShow || current || (body.days.includes(today) ? today : body.days[0])
+        current || (body.days.includes(today) ? today : body.days[0])
       );
     } catch {
-      setLoadError("Couldn't load the itinerary. Check your connection and try again.");
+      if (!background) setLoadError("Couldn't load the itinerary. Check your connection and try again.");
     }
   }
 
-  // Load on open. load() only sets state after the fetch resolves, so this
-  // doesn't cascade renders; the rule can't see that through the async call.
+  // Load on open and after a live update (FR-30). load() only sets state after the fetch
+  // resolves, so this doesn't cascade renders; the rule can't see that through the async call.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    load();
+    load({ background: data !== null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tripId]);
+  }, [tripId, version]);
 
   function openAddForm() {
     setForm({ mode: "add", values: { ...EMPTY_FORM, day: selectedDay }, errors: {}, overlap: "" });
@@ -90,7 +95,8 @@ export default function Itinerary({ tripId, isOrganizer, onPropose }) {
         const day = form.values.day;
         setForm(null);
         toast(isAdd ? "Activity added" : "Activity updated");
-        load(day);
+        setSelectedDay(day);
+        load();
       } else if (res.status === 400) {
         setForm((f) => ({ ...f, errors: body.errors || {} }));
       } else if (res.status === 409) {

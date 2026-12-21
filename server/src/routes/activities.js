@@ -9,6 +9,7 @@ const requireAuth = require("../middleware/requireAuth");
 const { requireTripMember } = require("../middleware/requireTripMember");
 const { parseId } = require("../lib/validate");
 const { isActive } = require("../lib/members");
+const { tellTrip } = require("../live");
 
 // ---------- helpers ----------
 
@@ -169,6 +170,7 @@ router.post("/trips/:tripId/activities", requireAuth, requireTripMember, require
   }
 
   const activity = await prisma.activity.create({ data: { ...data, tripId: trip.id } });
+  tellTrip(trip.id, "activity:added");
   res.status(201).json(activity);
 });
 
@@ -191,12 +193,14 @@ router.put("/activities/:id", requireAuth, requireActivityOrganizer, async (req,
   }
 
   const activity = await prisma.activity.update({ where: { id: existing.id }, data });
+  tellTrip(existing.tripId, "activity:updated");
   res.json(activity);
 });
 
 // UC-16 Delete activity (FR-29)
 router.delete("/activities/:id", requireAuth, requireActivityOrganizer, async (req, res) => {
   await prisma.activity.delete({ where: { id: req.activity.id } });
+  tellTrip(req.activity.tripId, "activity:deleted");
   res.status(204).end();
 });
 
