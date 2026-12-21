@@ -8,6 +8,7 @@ const prisma = require("../db");
 const requireAuth = require("../middleware/requireAuth");
 const { requireTripMember, requireOrganizer } = require("../middleware/requireTripMember");
 const { parseId } = require("../lib/validate");
+const { isActive } = require("../lib/members");
 
 // ---------- helpers ----------
 
@@ -113,7 +114,7 @@ async function requireActivityOrganizer(req, res, next) {
   const membership = activity
     ? await prisma.membership.findUnique({ where: { tripId_userId: { tripId: activity.tripId, userId: req.user.id } } })
     : null;
-  if (!activity || !membership) return res.status(404).json({ error: "This activity no longer exists" });
+  if (!activity || !isActive(membership)) return res.status(404).json({ error: "This activity no longer exists" });
   if (membership.role !== "organizer") {
     return res.status(403).json({ error: "Only the organizer can add or change activities directly. Propose it instead." });
   }

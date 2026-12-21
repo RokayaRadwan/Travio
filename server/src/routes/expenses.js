@@ -10,6 +10,7 @@ const prisma = require("../db");
 const requireAuth = require("../middleware/requireAuth");
 const { requireTripMember, requireOrganizer } = require("../middleware/requireTripMember");
 const { parseId } = require("../lib/validate");
+const { isActive, involvesRemoved } = require("../lib/members");
 const {
   splitEqually,
   validateCustomSplit,
@@ -26,20 +27,28 @@ const MAX_AMOUNT = 100_000_000; // EGP 1,000,000: guards against typos like an e
 
 const isAmount = (n) => Number.isInteger(n) && n > 0 && n <= MAX_AMOUNT;
 
-// The trip's members with their names, in joining order.
+// Everyone who is or was in the trip, with their names, in joining order. Removed
+// members (UC-12) are included so past expenses keep their names and balances add
+// up; use activeIds() for who can pay, share or be repaid now.
 async function loadMembers(tripId) {
   const memberships = await prisma.membership.findMany({
     where: { tripId },
     include: { user: { select: { name: true } } },
     orderBy: { joinedAt: "asc" },
   });
-  return memberships.map((m) => ({ membershipId: m.id, name: m.user.name, role: m.role }));
+  return memberships.map((m) => ({ membershipId: m.id, name: m.user.name, role: m.role, removed: !isActive(m) }));
 }
+
+const activeIds = (members) => members.filter((m) => !m.removed).map((m) => m.membershipId);
+const removedIds = (members) => new Set(members.filter((m) => m.removed).map((m) => m.membershipId));
 
 // UC-23: the person who recorded an expense, or the organizer, may change or delete it.
 const canChange = (expense, me) => expense.recordedById === me.id || me.role === "organizer";
 
-function publicExpense(expense, nameOf, me) {
+function publicExpense(expense, members, me) {
+  const nameOf = (id) => members.find((m) => m.membershipId === id)?.name ?? "Former member";
+  // Settled for good once someone in it has been removed (see findChangeable).
+  const changeable = canChange(expense, me) && !involvesRemoved(expense, removedIds(members));
   return {
     id: expense.id,
     description: expense.description,
@@ -49,8 +58,8 @@ function publicExpense(expense, nameOf, me) {
     expenseDate: expense.expenseDate,
     paidBy: { membershipId: expense.paidById, name: nameOf(expense.paidById) },
     recordedBy: { membershipId: expense.recordedById, name: nameOf(expense.recordedById) },
-    canEdit: canChange(expense, me),
-    canDelete: canChange(expense, me),
+    canEdit: changeable,
+    canDelete: changeable,
     shares: expense.shares.map((s) => ({ membershipId: s.membershipId, name: nameOf(s.membershipId), amount: s.amount })),
     createdAt: expense.createdAt,
   };
@@ -153,9 +162,8 @@ router.get("/expenses", async (req, res) => {
     loadMembers(req.tripId),
     prisma.expense.findMany({ where, include: { shares: true }, orderBy: [{ expenseDate: "desc" }, { id: "desc" }] }),
   ]);
-  const nameOf = (id) => members.find((m) => m.membershipId === id)?.name ?? "Former member";
 
-  res.json({ expenses: expenses.map((e) => publicExpense(e, nameOf, req.membership)), categories: CATEGORIES });
+  res.json({ expenses: expenses.map((e) => publicExpense(e, members, req.membership)), categories: CATEGORIES });
 });
 
 // ---------------------------------------------------------------------------
@@ -168,7 +176,7 @@ router.get("/expenses", async (req, res) => {
 // ---------------------------------------------------------------------------
 router.post("/expenses", async (req, res) => {
   const members = await loadMembers(req.tripId);
-  const { data, error, fields } = validateExpense(req.body, members.map((m) => m.membershipId));
+  const { data, error, fields } = validateExpense(req.body, activeIds(members));
   if (error) return res.status(400).json({ error, fields });
 
   const expense = await prisma.expense.create({
@@ -187,21 +195,24 @@ router.post("/expenses", async (req, res) => {
   });
 
   const alerts = await alertsFor(req.tripId, expense.category);
-  const nameOf = (id) => members.find((m) => m.membershipId === id)?.name ?? "Former member";
-  res.status(201).json({ expense: publicExpense(expense, nameOf, req.membership), alerts });
+  res.status(201).json({ expense: publicExpense(expense, members, req.membership), alerts });
 });
 
-// Finds an expense of this trip that the requester may change. Sends 404/403 and
-// returns null otherwise.
+// Finds an expense of this trip that the requester may change. Sends 404/403/409
+// and returns null otherwise.
 async function findChangeable(req, res) {
   const expenseId = parseId(req.params.expenseId);
-  const expense = expenseId ? await prisma.expense.findUnique({ where: { id: expenseId } }) : null;
+  const expense = expenseId ? await prisma.expense.findUnique({ where: { id: expenseId }, include: { shares: true } }) : null;
   if (!expense || expense.tripId !== req.tripId) {
     res.status(404).json({ error: "Expense not found" });
     return null;
   }
   if (!canChange(expense, req.membership)) {
     res.status(403).json({ error: "Only the person who recorded this expense or the organizer can change it" });
+    return null;
+  }
+  if (involvesRemoved(expense, removedIds(await loadMembers(req.tripId)))) {
+    res.status(409).json({ error: "This expense includes someone who was removed from the trip, so it can't be changed" });
     return null;
   }
   return expense;
@@ -216,7 +227,7 @@ router.put("/expenses/:expenseId", async (req, res) => {
   if (!existing) return;
 
   const members = await loadMembers(req.tripId);
-  const { data, error, fields } = validateExpense(req.body, members.map((m) => m.membershipId));
+  const { data, error, fields } = validateExpense(req.body, activeIds(members));
   if (error) return res.status(400).json({ error, fields });
 
   const expense = await prisma.expense.update({
@@ -234,8 +245,7 @@ router.put("/expenses/:expenseId", async (req, res) => {
   });
 
   const alerts = await alertsFor(req.tripId, expense.category);
-  const nameOf = (id) => members.find((m) => m.membershipId === id)?.name ?? "Former member";
-  res.json({ expense: publicExpense(expense, nameOf, req.membership), alerts });
+  res.json({ expense: publicExpense(expense, members, req.membership), alerts });
 });
 
 // ---------------------------------------------------------------------------
@@ -264,12 +274,15 @@ router.get("/balances", async (req, res) => {
   const ids = members.map((m) => m.membershipId);
   const nameOf = (id) => members.find((m) => m.membershipId === id)?.name ?? "Former member";
 
+  // Worked out for everyone, so the total is always zero; removed members were
+  // settled when they left, so they aren't listed.
+  const active = new Set(activeIds(members));
   const balances = computeBalances(ids, expenses, repayments);
   const suggested = suggestRepayments(balances);
 
   res.json({
     totalSpent: expenses.reduce((sum, e) => sum + e.amount, 0),
-    balances: balances.map((b) => ({ ...b, name: nameOf(b.membershipId) })),
+    balances: balances.filter((b) => active.has(b.membershipId)).map((b) => ({ ...b, name: nameOf(b.membershipId) })),
     suggested: suggested.map((t) => ({ ...t, fromName: nameOf(t.fromId), toName: nameOf(t.toId) })),
     budgets,
   });
@@ -281,7 +294,7 @@ router.get("/balances", async (req, res) => {
 // ---------------------------------------------------------------------------
 router.post("/repayments", async (req, res) => {
   const { fromId, toId, amount } = req.body || {};
-  const ids = (await loadMembers(req.tripId)).map((m) => m.membershipId);
+  const ids = activeIds(await loadMembers(req.tripId));
   const fields = {};
   if (!ids.includes(fromId)) fields.fromId = "Choose who paid from the trip's members";
   if (!ids.includes(toId)) fields.toId = "Choose who received the money from the trip's members";
