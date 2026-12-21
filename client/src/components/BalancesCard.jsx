@@ -3,15 +3,22 @@
 // Selecting a budget or a person filters the expense list (onFilter).
 // Reloads whenever `version` changes (after an expense is added, edited or deleted).
 import { useEffect, useState } from "react";
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { useToast } from "../lib/toastContext";
 import { categoryLabel, formatEGP } from "../lib/money";
 import BudgetDialog from "./BudgetDialog.jsx";
 import Card from "./Card.jsx";
 import "./Expenses.css";
 
+// What to show when a repayment couldn't be recorded (UC-28 E1, E2). If the server
+// refused it, say why; otherwise (server or connection down) suggest trying again.
+function recordErrorText(err) {
+  if (err instanceof ApiError && err.status < 500) return Object.values(err.fields)[0] ?? err.message;
+  return "Couldn't record the repayment. Please try again.";
+}
+
 // The card contents, separate from loading so it's easy to test.
-export function BalancesView({ data, meMembershipId, isOrganizer, recording, onRecord, onFilter, onEditBudgets }) {
+export function BalancesView({ data, meMembershipId, isOrganizer, recording, recordError, onRecord, onFilter, onEditBudgets }) {
   const { balances, suggested, budgets } = data;
   return (
     <>
@@ -72,6 +79,7 @@ export function BalancesView({ data, meMembershipId, isOrganizer, recording, onR
         </ul>
 
         <h3 className="bal-sub">Suggested repayments</h3>
+        {recordError && <p className="alert" role="alert">{recordError}</p>}
         {suggested.length === 0 ? (
           <p className="trip-side-card__text">Everyone is settled up.</p>
         ) : (
@@ -99,8 +107,9 @@ export function BalancesView({ data, meMembershipId, isOrganizer, recording, onR
 export default function BalancesCard({ tripId, meMembershipId, isOrganizer, version, onFilter }) {
   const toast = useToast();
   const [data, setData] = useState(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(""); // the balances couldn't be loaded
   const [recording, setRecording] = useState(null);
+  const [recordError, setRecordError] = useState(""); // a repayment couldn't be recorded
   const [editingBudgets, setEditingBudgets] = useState(false);
   const [reloadKey, setReloadKey] = useState(0); // bump to fetch again
 
@@ -108,7 +117,7 @@ export default function BalancesCard({ tripId, meMembershipId, isOrganizer, vers
   useEffect(() => {
     let current = true;
     api(`/trips/${tripId}/balances`)
-      .then((d) => { if (current) { setError(""); setData(d); } })
+      .then((d) => { if (current) { setError(""); setRecordError(""); setData(d); } })
       .catch((err) => { if (current) setError(err.message); });
     return () => { current = false; };
   }, [tripId, version, reloadKey]);
@@ -117,24 +126,34 @@ export default function BalancesCard({ tripId, meMembershipId, isOrganizer, vers
 
   async function record(t) {
     setRecording(`${t.fromId}-${t.toId}`);
-    setError("");
+    setRecordError("");
     try {
       await api(`/trips/${tripId}/repayments`, { method: "POST", body: { fromId: t.fromId, toId: t.toId, amount: t.amount } });
       toast(`Recorded: ${t.fromName} paid ${t.toName} ${formatEGP(t.amount)}`);
       reload();
     } catch (err) {
-      setError(err.message);
+      // Keep the card on screen so Record can be selected again. Refresh it if
+      // possible, in case something changed; if that fails too, leave it as it is.
+      setRecordError(recordErrorText(err));
+      await api(`/trips/${tripId}/balances`).then(setData).catch(() => {});
     } finally {
       setRecording(null);
     }
   }
 
-  if (error) return <Card className="trip-side-card"><p className="alert" role="alert">{error}</p></Card>;
+  if (error) {
+    return (
+      <Card className="trip-side-card">
+        <p className="alert" role="alert">{error}</p>
+        <button type="button" className="exp-link-btn" onClick={reload}>Try again</button>
+      </Card>
+    );
+  }
   if (!data) return <Card className="trip-side-card"><p className="trip-side-card__text">Loading balances…</p></Card>;
   return (
     <>
       <BalancesView data={data} meMembershipId={meMembershipId} isOrganizer={isOrganizer} recording={recording}
-        onRecord={record} onFilter={onFilter} onEditBudgets={() => setEditingBudgets(true)} />
+        recordError={recordError} onRecord={record} onFilter={onFilter} onEditBudgets={() => setEditingBudgets(true)} />
       {editingBudgets && (
         <BudgetDialog tripId={tripId} budgets={data.budgets} onClose={() => setEditingBudgets(false)}
           onSaved={() => { setEditingBudgets(false); toast("Budgets saved"); reload(); }} />
