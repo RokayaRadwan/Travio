@@ -245,12 +245,13 @@ model Budget {
 }
 
 model Repayment {
-  id     Int      @id @default(autoincrement())
-  tripId Int
-  fromId Int
-  toId   Int
-  amount Int // piastres
-  paidAt DateTime @default(now())
+  id          Int       @id @default(autoincrement())
+  tripId      Int
+  fromId      Int // the payer, who records it
+  toId        Int // the receiver, who confirms it
+  amount      Int // piastres
+  paidAt      DateTime  @default(now()) // when it was recorded
+  confirmedAt DateTime? // when the receiver (or the organizer) confirmed it; only confirmed ones count (FR-50, FR-51)
 
   trip Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
   from Membership @relation("RepaymentFrom", fields: [fromId], references: [id], onDelete: Cascade)
