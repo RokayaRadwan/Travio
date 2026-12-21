@@ -62,6 +62,10 @@ All three of us use **one** Supabase database, so anything you do to it, everyon
 | participant@travio.test | travio123 | Participant |
 | admin@travio.test | travio123 | System administrator (admin area only, no trips) |
 
+"Alexandria weekend" starts a week after you first run the seed, so proposals can still be made
+for it. Once it has started, run `npm run seed` again: it moves the trip, its activities and its
+proposals a week ahead, and opens the sample proposal "Sunset boat ride" again.
+
 ### Administrators
 
 Administrators see the admin area at `/admin` (system health, user accounts: search, suspend,
