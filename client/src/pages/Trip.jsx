@@ -2,7 +2,7 @@
 // (Jana: UC-13 to UC-20, in ../itinerary), members (UC-12 remove member),
 // the organizer's invite link card and dialog (UC-09), and the Expenses tab with
 // the Budget and Balances cards (Rokaya: UC-22 to UC-28), and Documents (Jana: UC-21).
-// Live updates (FR-30, FR-39): liveVersion goes up when another member changes something,
+// Live updates (FR-30, FR-39, FR-57): liveVersion goes up when another member changes something,
 // and the open tab loads its data again.
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -195,7 +195,7 @@ export default function Trip() {
     if (tab === "expenses") {
       return (
         <ExpensesPanel tripId={trip.id} members={trip.members} meMembershipId={meMembershipId}
-          filter={expenseFilter} onFilterChange={setExpenseFilter}
+          filter={expenseFilter} onFilterChange={setExpenseFilter} version={liveVersion}
           onChanged={() => setMoneyVersion((v) => v + 1)} />
       );
     }
@@ -216,7 +216,7 @@ export default function Trip() {
       return (
         <aside className="trip-side">
           <BalancesCard tripId={trip.id} meMembershipId={meMembershipId} isOrganizer={isOrganizer}
-            version={moneyVersion} onFilter={setExpenseFilter} />
+            version={moneyVersion + liveVersion} onFilter={setExpenseFilter} />
         </aside>
       );
     }

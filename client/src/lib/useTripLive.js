@@ -4,10 +4,11 @@ import { io } from "socket.io-client";
 const EVENTS = [
   "activity:added", "activity:updated", "activity:deleted",
   "proposal:created", "proposal:decided", "vote:cast", "document:added",
+  "expense:changed", // an expense, receipt, repayment or budget (FR-57)
 ];
 const RETRY_MS = 4000; // back within 10 seconds of the connection returning (NFR-13)
 
-// Live updates for one trip (FR-30, FR-39). Calls onChange when another member changes
+// Live updates for one trip (FR-30, FR-39, FR-57). Calls onChange when another member changes
 // something, and after every (re)connection, so nothing changed while offline is missed.
 // Returns true while the connection is lost.
 export default function useTripLive(tripId, onChange) {

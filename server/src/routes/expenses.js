@@ -1,11 +1,14 @@
 // Budget & expense management (Rokaya): UC-22 Add expense, UC-23 Edit or delete expense,
 // UC-24 View expenses, UC-25 View budget and balances, UC-26 Set budgets,
-// UC-28 Record repayment.
+// UC-27 Set personal budget, UC-28 Record repayment, and receipts (FR-44).
 //
 // Mounted in app.js as:  app.use("/api/trips/:tripId", expenseRoutes);
-// so the paths below are /api/trips/:tripId/expenses, /balances, /repayments, /budgets.
+// so the paths below are /api/trips/:tripId/expenses, /balances, /repayments, /budgets,
+// /personal-budget.
 // All amounts in requests and responses are Int piastres (EGP 15.50 = 1550).
+// After a change that other members should see, a route calls tellTrip() (FR-57).
 const express = require("express");
+const multer = require("multer");
 const prisma = require("../db");
 const requireAuth = require("../middleware/requireAuth");
 const { requireTripMember, requireOrganizer } = require("../middleware/requireTripMember");
@@ -18,6 +21,8 @@ const {
   suggestRepayments,
   budgetStatus,
 } = require("../lib/money");
+const { MAX_BYTES, detectType, cleanName } = require("../lib/documents");
+const { tellTrip } = require("../live");
 
 const router = express.Router({ mergeParams: true });
 router.use(requireAuth, requireTripMember); // req.user, req.tripId, req.membership
@@ -26,6 +31,16 @@ const CATEGORIES = ["accommodation", "food", "transport", "entertainment", "othe
 const MAX_AMOUNT = 100_000_000; // EGP 1,000,000: guards against typos like an extra zero or two
 
 const isAmount = (n) => Number.isInteger(n) && n > 0 && n <= MAX_AMOUNT;
+
+// FR-44: same file rules as trip documents (lib/documents.js), with the SRS wording.
+const RECEIPT_ERROR = "Receipt must be JPG, PNG or PDF up to 5 MB";
+const PERSONAL_ALERT_PERCENT = 80; // the personal bar turns amber here, like a trip budget's default
+
+// The expense list never loads a receipt's file, only what's needed to show a link.
+const WITH_DETAILS = { shares: true, receipt: { select: { name: true, mimeType: true, size: true } } };
+
+// FR-57: other members with the trip open reload the Expenses tab.
+const tellMoneyChanged = (tripId) => tellTrip(tripId, "expense:changed");
 
 // Everyone who is or was in the trip, with their names, in joining order. Removed
 // members (UC-12) are included so past expenses keep their names and balances add
@@ -61,6 +76,7 @@ function publicExpense(expense, members, me) {
     canEdit: changeable,
     canDelete: changeable,
     shares: expense.shares.map((s) => ({ membershipId: s.membershipId, name: nameOf(s.membershipId), amount: s.amount })),
+    receipt: expense.receipt ?? null, // { name, mimeType, size } or null (FR-44)
     createdAt: expense.createdAt,
   };
 }
@@ -160,7 +176,7 @@ router.get("/expenses", async (req, res) => {
 
   const [members, expenses] = await Promise.all([
     loadMembers(req.tripId),
-    prisma.expense.findMany({ where, include: { shares: true }, orderBy: [{ expenseDate: "desc" }, { id: "desc" }] }),
+    prisma.expense.findMany({ where, include: WITH_DETAILS, orderBy: [{ expenseDate: "desc" }, { id: "desc" }] }),
   ]);
 
   res.json({ expenses: expenses.map((e) => publicExpense(e, members, req.membership)), categories: CATEGORIES });
@@ -191,10 +207,11 @@ router.post("/expenses", async (req, res) => {
       expenseDate: data.expenseDate,
       shares: { create: data.shares },
     },
-    include: { shares: true },
+    include: WITH_DETAILS,
   });
 
   const alerts = await alertsFor(req.tripId, expense.category);
+  tellMoneyChanged(req.tripId);
   res.status(201).json({ expense: publicExpense(expense, members, req.membership), alerts });
 });
 
@@ -241,22 +258,94 @@ router.put("/expenses/:expenseId", async (req, res) => {
       expenseDate: data.expenseDate,
       shares: { deleteMany: {}, create: data.shares },
     },
-    include: { shares: true },
+    include: WITH_DETAILS,
   });
 
   const alerts = await alertsFor(req.tripId, expense.category);
+  tellMoneyChanged(req.tripId);
   res.json({ expense: publicExpense(expense, members, req.membership), alerts });
 });
 
 // ---------------------------------------------------------------------------
 // UC-23 Delete expense: only the member who recorded it, or the organizer.
-// Its shares are deleted with it (onDelete: Cascade).
+// Its shares and receipt are deleted with it (onDelete: Cascade).
 // ---------------------------------------------------------------------------
 router.delete("/expenses/:expenseId", async (req, res) => {
   const expense = await findChangeable(req, res);
   if (!expense) return;
   await prisma.expense.delete({ where: { id: expense.id } });
+  tellMoneyChanged(req.tripId);
   res.status(204).end();
+});
+
+// ---------------------------------------------------------------------------
+// FR-44 Receipts: one JPG, PNG or PDF of at most 5 MB per expense, in the form
+// field "receipt". The client saves the expense first and then sends its receipt,
+// so a refused receipt never stops the expense from being saved.
+// Attaching or removing one follows the UC-23 rules (recorder or organizer);
+// every member can open it.
+// ---------------------------------------------------------------------------
+const receive = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_BYTES, files: 1 },
+  defParamCharset: "utf8", // Arabic file names
+}).single("receipt");
+
+function receiveReceipt(req, res, next) {
+  receive(req, res, (err) => {
+    if (err instanceof multer.MulterError) return res.status(400).json({ error: RECEIPT_ERROR, fields: { receipt: RECEIPT_ERROR } });
+    if (err) return res.status(400).json({ error: "The upload didn't finish. Please try again." });
+    next();
+  });
+}
+
+// Attaching a new receipt replaces the old one.
+router.put("/expenses/:expenseId/receipt", async (req, res, next) => {
+  // Check the expense before reading the file, so a refused request uploads nothing.
+  req.expense = await findChangeable(req, res);
+  if (req.expense) next();
+}, receiveReceipt, async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: "Choose a receipt to upload", fields: { receipt: "Choose a receipt to upload" } });
+  const type = detectType(req.file.buffer);
+  if (!type) return res.status(400).json({ error: RECEIPT_ERROR, fields: { receipt: RECEIPT_ERROR } });
+
+  const file = { name: cleanName(req.file.originalname, type), mimeType: type.mimeType, size: req.file.size, data: req.file.buffer };
+  const receipt = await prisma.receipt.upsert({
+    where: { expenseId: req.expense.id },
+    create: { expenseId: req.expense.id, ...file },
+    update: { ...file, createdAt: new Date() },
+    select: { name: true, mimeType: true, size: true },
+  });
+  tellMoneyChanged(req.tripId);
+  res.json({ receipt });
+});
+
+router.delete("/expenses/:expenseId/receipt", async (req, res) => {
+  const expense = await findChangeable(req, res);
+  if (!expense) return;
+  await prisma.receipt.deleteMany({ where: { expenseId: expense.id } });
+  tellMoneyChanged(req.tripId);
+  res.status(204).end();
+});
+
+// Opens in the browser; ?download=1 saves it instead. Members only (router.use above).
+router.get("/expenses/:expenseId/receipt", async (req, res) => {
+  const expenseId = parseId(req.params.expenseId);
+  const receipt = expenseId
+    ? await prisma.receipt.findFirst({ where: { expenseId, expense: { tripId: req.tripId } } })
+    : null;
+  if (!receipt) return res.status(404).json({ error: "This receipt no longer exists" });
+
+  res.attachment(receipt.name); // a safe Content-Disposition, also for Arabic names
+  if (!req.query.download) {
+    res.set("Content-Disposition", res.get("Content-Disposition").replace(/^attachment/, "inline"));
+  }
+  res.set({
+    "Content-Type": receipt.mimeType,
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "private, no-store",
+  });
+  res.send(Buffer.from(receipt.data));
 });
 
 // ---------------------------------------------------------------------------
@@ -285,7 +374,36 @@ router.get("/balances", async (req, res) => {
     balances: balances.filter((b) => active.has(b.membershipId)).map((b) => ({ ...b, name: nameOf(b.membershipId) })),
     suggested: suggested.map((t) => ({ ...t, fromName: nameOf(t.fromId), toName: nameOf(t.toId) })),
     budgets,
+    personal: personalBudget(req.membership, expenses), // only ever the requester's own
   });
+});
+
+// FR-56: the requester's private limit compared with the sum of their own shares.
+// Returns { limitAmount: null, spent } when no limit is set.
+function personalBudget(membership, expenses) {
+  const spent = expenses
+    .flatMap((e) => e.shares)
+    .filter((s) => s.membershipId === membership.id)
+    .reduce((sum, s) => sum + s.amount, 0);
+  const limitAmount = membership.personalBudget ?? null;
+  if (limitAmount === null) return { limitAmount, spent };
+  return { limitAmount, spent, ...budgetStatus(spent, limitAmount, PERSONAL_ALERT_PERCENT) };
+}
+
+// ---------------------------------------------------------------------------
+// UC-27 Set personal budget (FR-56). Body: { limitAmount } in piastres, or
+// { limitAmount: null } to remove it. Saved on the requester's own membership,
+// so nobody else can set or see it. Other members aren't told (nothing they see changed).
+// ---------------------------------------------------------------------------
+router.put("/personal-budget", async (req, res) => {
+  const { limitAmount } = req.body || {};
+  if (limitAmount !== null && !isAmount(limitAmount)) {
+    const message = "Enter a limit greater than zero";
+    return res.status(400).json({ error: "Please fix the highlighted fields", fields: { limitAmount: message } });
+  }
+  await prisma.membership.update({ where: { id: req.membership.id }, data: { personalBudget: limitAmount } });
+  const expenses = await prisma.expense.findMany({ where: { tripId: req.tripId }, include: { shares: true } });
+  res.json({ personal: personalBudget({ ...req.membership, personalBudget: limitAmount }, expenses) });
 });
 
 // ---------------------------------------------------------------------------
@@ -303,6 +421,7 @@ router.post("/repayments", async (req, res) => {
   if (Object.keys(fields).length) return res.status(400).json({ error: "Please fix the highlighted fields", fields });
 
   const repayment = await prisma.repayment.create({ data: { tripId: req.tripId, fromId, toId, amount } });
+  tellMoneyChanged(req.tripId);
   res.status(201).json({ repayment });
 });
 
@@ -323,6 +442,7 @@ router.put("/budgets", requireOrganizer, async (req, res) => {
   const budget = existing
     ? await prisma.budget.update({ where: { id: existing.id }, data: { limitAmount, alertPercent } })
     : await prisma.budget.create({ data: { tripId: req.tripId, category, limitAmount, alertPercent } });
+  tellMoneyChanged(req.tripId);
   res.json({ budget });
 });
 
@@ -332,8 +452,10 @@ router.delete("/budgets/:budgetId", requireOrganizer, async (req, res) => {
   const budget = budgetId ? await prisma.budget.findUnique({ where: { id: budgetId } }) : null;
   if (!budget || budget.tripId !== req.tripId) return res.status(404).json({ error: "Budget not found" });
   await prisma.budget.delete({ where: { id: budget.id } });
+  tellMoneyChanged(req.tripId);
   res.status(204).end();
 });
 
 module.exports = router;
 module.exports.validateExpense = validateExpense; // exported for unit tests
+module.exports.personalBudget = personalBudget;

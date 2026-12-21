@@ -88,3 +88,9 @@
 .bal-click .bal-budget__row { width: 100%; }
 .bal-list > li > .bal-row { padding: 8px 0; border-top: 1px solid rgba(16, 38, 43, 0.08); }
 .bal-note--top { margin: 0; }
+/* ---------- Receipts (FR-44) and personal budget (FR-56) ---------- */
+.exp-receipt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.exp-receipt__name { overflow-wrap: anywhere; font-size: 0.9rem; }
+.exp-receipt__name--none { color: #5b6b6e; }
+.exp-receipt-link { color: inherit; text-decoration: underline; }
+.bal-personal { margin-top: 8px; }
