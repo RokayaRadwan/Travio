@@ -12,6 +12,17 @@ import { EMPTY_FORM, dayLabel, durationLabel } from "./helpers";
 
 const DECIDED_TONE = { approved: "teal", rejected: "rose" };
 
+// Yes and No counts with who voted which way, and how many haven't voted while it's open (FR-33)
+function Votes({ proposal: p }) {
+  return (
+    <div className="prop__votes">
+      <span className="vote-chip vote-chip--yes"><b>Yes {p.yes.length}</b>{p.yes.length > 0 && ` · ${p.yes.join(", ")}`}</span>
+      <span className="vote-chip vote-chip--no"><b>No {p.no.length}</b>{p.no.length > 0 && ` · ${p.no.join(", ")}`}</span>
+      {p.status === "open" && <span className="vote-chip">{p.notVoted} not voted yet</span>}
+    </div>
+  );
+}
+
 export default function Decisions({ tripId, days, isOrganizer, proposeDay, onProposeDayUsed, onItineraryChanged, onOpenCount }) {
   const [proposals, setProposals] = useState(null);
   const [loadError, setLoadError] = useState("");
@@ -146,12 +157,7 @@ export default function Decisions({ tripId, days, isOrganizer, proposeDay, onPro
                 <div className="prop__warn"><Icon name="warning" size={16} strokeWidth={2} />Overlaps with {p.overlapsWith.join(", ")}</div>
               )}
 
-              {/* Votes with names (FR-33) */}
-              <div className="prop__votes">
-                <span className="vote-chip vote-chip--yes"><b>Yes {p.yes.length}</b>{p.yes.length > 0 && ` · ${p.yes.join(", ")}`}</span>
-                <span className="vote-chip vote-chip--no"><b>No {p.no.length}</b>{p.no.length > 0 && ` · ${p.no.join(", ")}`}</span>
-                <span className="vote-chip">{p.notVoted} not voted yet</span>
-              </div>
+              <Votes proposal={p} />
 
               <div className="prop__actions">
                 <div className="seg" role="group" aria-label={`Your vote on ${p.name}`}>
@@ -174,7 +180,9 @@ export default function Decisions({ tripId, days, isOrganizer, proposeDay, onPro
             <article key={p.id} className="prop prop--decided">
               <div className="prop__decided-body">
                 <div className="prop__name-sm">{p.name}</div>
-                <div className="prop__meta">{dayLabel(p.day)} · {p.startTime} · Yes {p.yes.length} · No {p.no.length}</div>
+                <div className="prop__meta">{dayLabel(p.day)} · {p.startTime} · {durationLabel(p.durationMin)}{p.place && ` · ${p.place}`}</div>
+                <div className="prop__meta">Proposed by {p.proposedBy}</div>
+                <Votes proposal={p} />
               </div>
               <Pill tone={DECIDED_TONE[p.status.split("_")[0]]}>{p.statusLabel}</Pill>
             </article>

@@ -142,7 +142,7 @@ section > .itin-head:first-child { margin-top: 0; }
 
 .prop-decided-label { color: var(--subtle); margin-top: 8px; }
 .prop--decided { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 16px; background: var(--bg); border-color: transparent; padding: 16px 20px; }
-.prop__decided-body { flex: 1 1 240px; min-width: 0; }
+.prop__decided-body { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .prop__name-sm { font-weight: 600; }
 
 @media (max-width: 640px) {

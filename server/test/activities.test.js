@@ -1,7 +1,7 @@
 // Jana's itinerary helpers (routes/activities.js): overlaps, times, days, validation.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { overlaps, timeRange, tripDays, validateActivity } = require("../src/routes/activities").helpers;
+const { overlaps, timeRange, tripDays, validateActivity, requireActivityEditor } = require("../src/routes/activities").helpers;
 
 const trip = { startDate: new Date("2026-12-18T00:00:00Z"), endDate: new Date("2026-12-20T00:00:00Z") };
 const act = (startTime, durationMin, day = "2026-12-18") => ({ day, startTime, durationMin });
@@ -25,4 +25,15 @@ test("validation: a field error for each problem", () => {
   const errors = validateActivity({ name: "", day: "2027-01-01", startTime: "9", durationMin: 2, links: "tickets" }, trip);
   assert.deepEqual(Object.keys(errors).sort(), ["day", "durationMin", "links", "name", "startTime"]);
   assert.deepEqual(validateActivity({ name: "Citadel", day: "2026-12-19", startTime: "14:00", durationMin: 90 }, trip), {});
+});
+
+test("only the organizer changes activities; participants are told to propose instead", () => {
+  let called = false;
+  requireActivityEditor({ membership: { role: "organizer" } }, {}, () => { called = true; });
+  assert.equal(called, true);
+
+  const res = { status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+  requireActivityEditor({ membership: { role: "participant" } }, res, () => assert.fail("should not continue"));
+  assert.equal(res.code, 403);
+  assert.equal(res.body.error, "Only the organizer can add or change activities directly. Propose it instead.");
 });
