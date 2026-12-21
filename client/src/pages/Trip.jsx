@@ -15,6 +15,7 @@ import { Button } from "../components/Button.jsx";
 import Card from "../components/Card.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import CopyLink from "../components/CopyLink.jsx";
+import EditTripDialog from "../components/EditTripDialog.jsx";
 import ExpensesPanel from "../components/ExpensesPanel.jsx";
 import Icon from "../components/Icon.jsx";
 import InviteDialog from "../components/InviteDialog.jsx";
@@ -91,6 +92,7 @@ export default function Trip() {
   const [invites, setInvites] = useState(null); // organizer only: pending invitations
   // Coming from "Create trip and invite people" (?invite=1): start with the Invite dialog open.
   const [inviteOpen, setInviteOpen] = useState(() => params.get("invite") === "1");
+  const [editOpen, setEditOpen] = useState(false);
   const [removing, setRemoving] = useState(null); // member awaiting confirmation
   const [removeBusy, setRemoveBusy] = useState(false);
   const [removeError, setRemoveError] = useState("");
@@ -259,9 +261,13 @@ export default function Trip() {
             <div className="trip-band__people">
               <AvatarStack names={trip.members.map((m) => m.name)} ring={band.tint} />
               {isOrganizer && (
-                <Button onClick={() => setInviteOpen(true)}><Icon name="link" size={16} strokeWidth={2} />Invite</Button>
+                <>
+                  <Button onClick={() => setInviteOpen(true)}><Icon name="link" size={16} strokeWidth={2} />Invite</Button>
+                  <button type="button" className="trip-band__edit" aria-label="Edit trip details" onClick={() => setEditOpen(true)}>
+                    <Icon name="pencil" size={20} strokeWidth={1.8} />
+                  </button>
+                </>
               )}
-              {/* Edit trip details (UC-11) is Later, so its pencil button isn't shown yet. */}
             </div>
           </div>
 
@@ -281,6 +287,18 @@ export default function Trip() {
 
       {inviteOpen && isOrganizer && (
         <InviteDialog tripId={trip.id} invites={invites} onInvitesChange={setInvites} onClose={() => setInviteOpen(false)} />
+      )}
+      {editOpen && isOrganizer && (
+        <EditTripDialog
+          trip={trip}
+          onClose={() => setEditOpen(false)}
+          onSaved={(updated) => {
+            setTrip((prev) => ({ ...prev, ...updated }));
+            setItineraryKey((k) => k + 1);
+            setEditOpen(false);
+            toast("Trip updated");
+          }}
+        />
       )}
       {removing && (
         <ConfirmDialog

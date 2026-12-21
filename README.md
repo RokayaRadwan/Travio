@@ -125,6 +125,7 @@ Non-members get 404, non-organizers get 403. Money is always an `Int` in piastre
 | GET | /api/trips | logged in | UC-06 |
 | POST | /api/trips | logged in | UC-08 |
 | GET | /api/trips/:tripId | member | — |
+| PUT | /api/trips/:tripId | organizer | UC-11 |
 | POST | /api/trips/:tripId/invitations | organizer | UC-09 |
 | GET | /api/invitations/:token | anyone | UC-10 |
 | POST | /api/invitations/:token/accept | logged in | UC-10 |
@@ -172,6 +173,7 @@ Non-members get 404, non-organizers get 403. Money is always an `Int` in piastre
 | UC-08 Create trip | Working |
 | UC-09 Invite members | Partial — link works; email delivery not started |
 | UC-10 Respond to invitation | Working — accept or decline via link |
+| UC-11 Edit trip details | Working |
 | UC-12 Remove member | Working |
 | UC-13 View itinerary | Working (weather and travel times not started) |
 | UC-14 Add activity | Working |
@@ -182,4 +184,4 @@ Non-members get 404, non-organizers get 403. Money is always an `Int` in piastre
 | UC-20 Decide on proposal | Working |
 | UC-29 Manage user accounts | Working — search, suspend, restore (no "resend verification" until FR-02) |
 | UC-31 Monitor system health | Partial — API and database checked; email, maps and weather not connected yet |
-| UC-03, UC-05, UC-07, UC-11, UC-17, UC-21, UC-30 | Not started (Later; UC-30 waits for open question 3) |
+| UC-03, UC-05, UC-07, UC-17, UC-21, UC-30 | Not started (Later; UC-30 waits for open question 3) |
