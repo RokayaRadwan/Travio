@@ -2,7 +2,7 @@
 // Restyled from Trip.dc.html; the state, fetch and error handling are Jana's.
 // Changes for the merge: real login replaces the viewer/x-user headers,
 // messages are toasts, and the trip page shows the open-proposal count.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../components/Button.jsx";
 import Icon from "../components/Icon.jsx";
 import Pill from "../components/Pill.jsx";
@@ -23,32 +23,39 @@ function Votes({ proposal: p }) {
   );
 }
 
-export default function Decisions({ tripId, days, isOrganizer, proposeDay, onProposeDayUsed, onItineraryChanged, onOpenCount }) {
+export default function Decisions({ tripId, days, isOrganizer, proposeDay, onProposeDayUsed, onItineraryChanged, onOpenCount, version }) {
   const [proposals, setProposals] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [form, setForm] = useState(null);
+  const lastRequest = useRef(0);
   const toast = useToast();
 
-  async function load() {
+  // background = a live update: if it fails, keep what's on the screen.
+  async function load({ background = false } = {}) {
+    const request = ++lastRequest.current;
     try {
       const res = await fetch(`/api/trips/${tripId}/proposals`);
       const body = await res.json();
-      if (!res.ok) return setLoadError(body.error || "Couldn't load proposals. Please try again.");
+      if (request !== lastRequest.current) return; // a newer load has started
+      if (!res.ok) {
+        if (!background) setLoadError(body.error || "Couldn't load proposals. Please try again.");
+        return;
+      }
       setLoadError("");
       setProposals(body.proposals);
       onOpenCount?.(body.proposals.filter((p) => p.status === "open").length);
     } catch {
-      setLoadError("Couldn't load proposals. Check your connection and try again.");
+      if (!background) setLoadError("Couldn't load proposals. Check your connection and try again.");
     }
   }
 
-  // Load on open. load() only sets state after the fetch resolves, so this
-  // doesn't cascade renders; the rule can't see that through the async call.
+  // Load on open and after a live update (FR-39). load() only sets state after the fetch
+  // resolves, so this doesn't cascade renders; the rule can't see that through the async call.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    load();
+    load({ background: proposals !== null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tripId]);
+  }, [tripId, version]);
 
   // "Propose activity" pressed on the itinerary: open the form with that day
   useEffect(() => {

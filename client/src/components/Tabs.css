@@ -13,6 +13,7 @@
 }
 .tabs__tab:hover { color: var(--ink); background: rgba(16, 37, 43, .05); }
 .tabs__tab--active, .tabs__tab--active:hover { background: var(--ink); color: #FFFFFF; }
+.tabs__icon { display: none; }
 .tabs__tab--soon { color: #7A8B8E; cursor: not-allowed; }
 .tabs__tab--soon:hover { background: transparent; color: #7A8B8E; }
 

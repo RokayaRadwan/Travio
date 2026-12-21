@@ -8,6 +8,7 @@ const tripRoutes = require("./routes/trips");
 const invitationRoutes = require("./routes/invitations");
 const activityRoutes = require("./routes/activities");
 const proposalRoutes = require("./routes/proposals");
+const documentRoutes = require("./routes/documents");
 const expenseRoutes = require("./routes/expenses");
 const adminRoutes = require("./routes/admin");
 
@@ -23,6 +24,7 @@ app.use("/api/invitations", invitationRoutes);
 // Jana: /api/trips/:tripId/itinerary, /activities, /proposals and /api/activities/:id, /api/proposals/:id
 app.use("/api", activityRoutes);
 app.use("/api", proposalRoutes);
+app.use("/api/trips/:tripId/documents", documentRoutes);
 app.use("/api/trips/:tripId", expenseRoutes);
 // System administrator (UC-29, UC-31)
 app.use("/api/admin", adminRoutes);

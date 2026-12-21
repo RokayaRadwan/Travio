@@ -92,11 +92,61 @@
 .trip-message { padding-top: 48px; max-width: 640px; }
 .trip-message__text { margin: 8px 0 16px; color: var(--muted); }
 
+/* Connection lost (NFR-13) */
+.trip-reconnect {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  padding: 10px 16px;
+  border-radius: var(--r-pill);
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: var(--shadow-card);
+}
+
+/* Phones: the trip tabs become a bar at the bottom of the screen (NFR-14). */
+@media (max-width: 767px) {
+  .trip-tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40; /* under dialogs (50) and toasts (60) */
+    margin: 0;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+  .trip-tabs .tabs { flex-wrap: nowrap; gap: 2px; }
+  .trip-tabs .tabs__tab {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 56px;
+    padding: 6px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border-radius: 14px;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .trip-tabs .tabs__icon { display: block; height: 22px; }
+  @media (max-width: 400px) { .trip-tabs .tabs__tab { font-size: 11px; } }
+  .trip-tabs .tabs__badge { position: absolute; top: 4px; left: calc(50% + 6px); margin: 0; padding: 1px 6px; font-size: 11px; }
+  .trip-body { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  body:has(.trip-tabs) .toast-region { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+
 @media (max-width: 640px) {
   .trip-wrap { padding-left: 16px; padding-right: 16px; }
   .trip-top { padding-top: 16px; }
   .trip-band { border-radius: var(--r-lg); padding-top: 24px; padding-bottom: 64px; }
   .trip-band__sun { width: 80px; height: 80px; right: 16px; top: 12px; }
-  .trip-tabs .tabs__tab { padding: 10px 14px; }
   .trip-edit-form__dates { grid-template-columns: 1fr; }
 }

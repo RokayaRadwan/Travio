@@ -96,6 +96,7 @@ server/
   src/middleware/                    requireAuth, requireTripMember, requireOrganizer
   src/routes/                        auth.js, trips.js, invitations.js
   src/lib/                           validation, session cookie
+  src/live.js                        live updates (Socket.IO)
   test/                              npm test (node --test)
 ```
 
@@ -150,6 +151,22 @@ A removed member's `Membership` is kept and marked with `removedAt`, so past exp
 | POST | /api/trips/:tripId/proposals | member | UC-18 |
 | POST | /api/proposals/:id/vote | member of its trip | UC-19 |
 | POST | /api/proposals/:id/decide | organizer of its trip | UC-20 |
+| GET | /api/trips/:tripId/documents | member | UC-21 |
+| POST | /api/trips/:tripId/documents | member | UC-21 (multipart, one JPG, PNG or PDF up to 5 MB in the field `file`) |
+| GET | /api/trips/:tripId/documents/:id/file | member | UC-21 (opens in the browser; `?download=1` saves it) |
+
+Documents are stored in the shared database, not on a laptop's disk, so everyone can open them.
+Never select `data` in a query that lists documents.
+
+### Live updates
+
+The server runs Socket.IO on the same port as the API (`src/live.js`), with one room per trip that
+only its active members can join. After saving a change, a route calls `tellTrip(tripId, event)`;
+every member with the trip open then loads the new data through the API. Events:
+`activity:added`, `activity:updated`, `activity:deleted`, `proposal:created`, `proposal:decided`,
+`vote:cast` and `document:added`. They carry only the trip's id, never trip data.
+On the client, `src/lib/useTripLive.js` listens and reconnects after the connection drops.
+Expenses don't send events yet (FR-57).
 
 ### Administration
 
@@ -179,13 +196,14 @@ A removed member's `Membership` is kept and marked with `removedAt`, so past exp
 | UC-10 Respond to invitation | Working — accept or decline via link |
 | UC-11 Edit trip details | Working |
 | UC-12 Remove member | Working (the member's balance must be settled first) |
-| UC-13 View itinerary | Working (weather and travel times not started) |
+| UC-13 View itinerary | Working, with live updates (weather and travel times not started) |
 | UC-14 Add activity | Working |
 | UC-15 Edit or move activity | Working |
 | UC-16 Delete activity | Working |
 | UC-18 Create proposal | Working |
 | UC-19 Vote on proposal | Working |
 | UC-20 Decide on proposal | Working |
+| UC-21 Manage trip documents | Working — upload, open and download (no delete yet) |
 | UC-29 Manage user accounts | Working — search, suspend, restore (no "resend verification" until FR-02) |
 | UC-31 Monitor system health | Partial — API and database checked; email, maps and weather not connected yet |
-| UC-03, UC-05, UC-07, UC-17, UC-21, UC-30 | Not started (Later; UC-30 waits for open question 3) |
+| UC-03, UC-05, UC-07, UC-17, UC-30 | Not started (Later; UC-30 waits for open question 3) |

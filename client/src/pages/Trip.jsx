@@ -1,9 +1,9 @@
 // Trip page (Trip.dc.html): header band, tabs, the Itinerary and Decisions tabs
 // (Jana: UC-13 to UC-20, in ../itinerary), members (UC-12 remove member),
 // the organizer's invite link card and dialog (UC-09), and the Expenses tab with
-// the Budget and Balances cards (Rokaya: UC-22 to UC-28).
-// Tabs without a screen yet are disabled with a "Coming soon" tooltip. To switch
-// one on: remove its `soon: true` below and add its panel in renderPanel().
+// the Budget and Balances cards (Rokaya: UC-22 to UC-28), and Documents (Jana: UC-21).
+// Live updates (FR-30, FR-39): liveVersion goes up when another member changes something,
+// and the open tab loads its data again.
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
@@ -15,6 +15,7 @@ import { Button } from "../components/Button.jsx";
 import Card from "../components/Card.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import CopyLink from "../components/CopyLink.jsx";
+import DocumentsPanel from "../components/DocumentsPanel.jsx";
 import EditTripDialog from "../components/EditTripDialog.jsx";
 import ExpensesPanel from "../components/ExpensesPanel.jsx";
 import Icon from "../components/Icon.jsx";
@@ -28,16 +29,17 @@ import { bandFor } from "../lib/bands.jsx";
 import { cityCode, formatRange } from "../lib/format";
 import { useToast } from "../lib/toastContext";
 import useTitle from "../lib/useTitle";
+import useTripLive from "../lib/useTripLive";
 import "./Trip.css";
 
 const TABS = [
-  { id: "itinerary", label: "Itinerary" },
-  { id: "decisions", label: "Decisions" },
-  { id: "expenses", label: "Expenses" },
-  { id: "documents", label: "Documents", soon: true },
-  { id: "members", label: "Members" },
+  { id: "itinerary", label: "Itinerary", icon: "calendar" },
+  { id: "decisions", label: "Decisions", icon: "ballot" },
+  { id: "expenses", label: "Expenses", icon: "receipt" },
+  { id: "documents", label: "Documents", icon: "file" },
+  { id: "members", label: "Members", icon: "users" },
 ];
-const TAB_IDS = TABS.filter((t) => !t.soon).map((t) => t.id);
+const TAB_IDS = TABS.map((t) => t.id);
 
 const shortDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const weekdayDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
@@ -104,6 +106,8 @@ export default function Trip() {
   const [itineraryKey, setItineraryKey] = useState(0); // bumped to reload after an approval
   const [moneyVersion, setMoneyVersion] = useState(0); // bumped after expense changes to refresh balances
   const [expenseFilter, setExpenseFilter] = useState({}); // { category?, membershipId? } for the Expenses list
+  const [liveVersion, setLiveVersion] = useState(0);
+  const connectionLost = useTripLive(tripId, () => setLiveVersion((v) => v + 1));
   useTitle(trip?.name || "Trip");
 
   const load = useCallback(() => {
@@ -129,7 +133,7 @@ export default function Trip() {
     api(`/trips/${tripId}/proposals`)
       .then((data) => setOpenProposals(data.proposals.filter((p) => p.status === "open").length))
       .catch(() => {});
-  }, [tripId]);
+  }, [tripId, liveVersion]);
 
   function selectTab(id) {
     setTab(id);
@@ -176,17 +180,18 @@ export default function Trip() {
   function renderPanel() {
     if (tab === "itinerary") {
       return (
-        <Itinerary key={itineraryKey} tripId={trip.id} isOrganizer={isOrganizer}
+        <Itinerary key={itineraryKey} tripId={trip.id} isOrganizer={isOrganizer} version={liveVersion}
           onPropose={(day) => { setProposeDay(day); selectTab("decisions"); }} />
       );
     }
     if (tab === "decisions") {
       return (
-        <Decisions tripId={trip.id} days={tripDays(trip.startDate, trip.endDate)} isOrganizer={isOrganizer}
+        <Decisions tripId={trip.id} days={tripDays(trip.startDate, trip.endDate)} isOrganizer={isOrganizer} version={liveVersion}
           proposeDay={proposeDay} onProposeDayUsed={() => setProposeDay(null)}
           onItineraryChanged={() => setItineraryKey((k) => k + 1)} onOpenCount={setOpenProposals} />
       );
     }
+    if (tab === "documents") return <DocumentsPanel tripId={trip.id} version={liveVersion} />;
     if (tab === "expenses") {
       return (
         <ExpensesPanel tripId={trip.id} members={trip.members} meMembershipId={meMembershipId}
@@ -240,6 +245,7 @@ export default function Trip() {
     <>
       <AppHeader back={{ to: "/", label: "My trips" }} />
       <main>
+        {connectionLost && <p className="trip-reconnect" role="status">Reconnecting…</p>}
         <section className="trip-wrap trip-top">
           <div className="trip-band" style={{ background: band.tint }}>
             <svg className="trip-band__sea" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">

@@ -8,6 +8,7 @@ const { requireAdmin } = require("../middleware/requireAdmin");
 const { parseId } = require("../lib/validate");
 const { statusChangeError } = require("../lib/roles");
 const { ACTIVE } = require("../lib/members");
+const { disconnectUser } = require("../live");
 
 const router = express.Router();
 router.use(requireAuth, requireAdmin);
@@ -67,6 +68,7 @@ async function setSuspended(req, res, suspended) {
     data: { suspendedAt: suspended ? (target.suspendedAt || new Date()) : null },
     select: userFields,
   });
+  if (suspended) disconnectUser(id);
   res.json({ user: publicUser(user) });
 }
 
