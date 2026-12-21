@@ -2,13 +2,21 @@
 // Records money one member spent for the group and how it is shared: equally
 // between the members ticked, or by custom amounts that must add up to the total
 // before the expense can be saved.
-// The receipt photo (Figure 3.6) comes later, with the Documents tab.
+// A receipt can be attached (FR-44): it's sent after the expense is saved, so a
+// receipt that fails never stops the expense from being saved.
 import { useId, useRef, useState } from "react";
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { Button } from "./Button.jsx";
 import Dialog, { DialogHeader } from "./Dialog.jsx";
 import { CATEGORIES, equalShares, formatEGP, toInput, toPiastres, todayInput } from "../lib/money";
 import "./Expenses.css";
+
+// FR-44: the server's rules (lib/documents.js), checked here first to save an upload.
+const RECEIPT_TYPES = ["image/jpeg", "image/png", "application/pdf"];
+const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
+const RECEIPT_ERROR = "Receipt must be JPG, PNG or PDF up to 5 MB";
+const sizeLabel = (bytes) =>
+  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
 // When editing: was the expense split equally between the members who share it?
 // If so the form opens on "Equally" with them ticked, otherwise on "Custom amounts".
@@ -42,6 +50,9 @@ export default function AddExpenseDialog({ tripId, members, meMembershipId, expe
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [fields, setFields] = useState({});
+  const [receiptFile, setReceiptFile] = useState(null); // a new receipt chosen in this form
+  const [keepReceipt, setKeepReceipt] = useState(Boolean(expense?.receipt)); // false = remove it on save
+  const receiptInput = useRef(null);
 
   const amount = toPiastres(amountText);
   const sharedBy = members.filter((m) => included.includes(m.membershipId));
@@ -64,6 +75,40 @@ export default function AddExpenseDialog({ tripId, members, meMembershipId, expe
     const next = { ...custom };
     empty.forEach((m, i) => { next[m.membershipId] = (parts[i] / 100).toFixed(2); });
     setCustom(next);
+  }
+
+  function chooseReceipt(e) {
+    const file = e.target.files[0];
+    e.target.value = ""; // so the same file can be chosen again after an error
+    if (!file) return;
+    if (!RECEIPT_TYPES.includes(file.type) || file.size > RECEIPT_MAX_BYTES) {
+      setFields((f) => ({ ...f, receipt: RECEIPT_ERROR }));
+      return;
+    }
+    setFields(({ receipt, ...rest }) => rest); // eslint-disable-line no-unused-vars
+    setReceiptFile(file);
+  }
+
+  function removeReceipt() {
+    setReceiptFile(null);
+    setKeepReceipt(false);
+    setFields(({ receipt, ...rest }) => rest); // eslint-disable-line no-unused-vars
+  }
+
+  // After the expense is saved: send the new receipt, or remove the old one.
+  // Returns the receipt as it now is ({ name, mimeType, size } or null).
+  async function saveReceipt(expenseId) {
+    const path = `/trips/${tripId}/expenses/${expenseId}/receipt`;
+    if (receiptFile) {
+      const form = new FormData();
+      form.append("receipt", receiptFile);
+      return (await api(path, { method: "PUT", body: form })).receipt;
+    }
+    if (editing && expense.receipt && !keepReceipt) {
+      await api(path, { method: "DELETE" });
+      return null;
+    }
+    return editing ? expense.receipt ?? null : null;
   }
 
   async function save(e) {
@@ -92,7 +137,17 @@ export default function AddExpenseDialog({ tripId, members, meMembershipId, expe
       const result = editing
         ? await api(`/trips/${tripId}/expenses/${expense.id}`, { method: "PUT", body })
         : await api(`/trips/${tripId}/expenses`, { method: "POST", body });
-      onSaved(result, editing);
+      let receiptFailed = false;
+      try {
+        result.expense.receipt = await saveReceipt(result.expense.id);
+      } catch (err) {
+        // The expense itself is saved. Say why the receipt isn't; the list behind
+        // reopens this form on the saved expense, so Save changes tries again.
+        receiptFailed = true;
+        const reason = err instanceof ApiError && err.status < 500 ? err.message : "the upload didn't finish";
+        setFields({ receipt: `The expense is saved, but its receipt isn't (${reason}). Select Save changes to try again, or Cancel to keep the expense without it.` });
+      }
+      onSaved(result, editing, receiptFailed);
     } catch (err) {
       setError(err.message);
       setFields(err.fields || {});
@@ -209,6 +264,32 @@ export default function AddExpenseDialog({ tripId, members, meMembershipId, expe
           {fieldError("shares")}
           {fieldError("split")}
         </fieldset>
+
+        <div className="exp-field">
+          <span className="exp-field__label" id={`${titleId}-receipt`}>Receipt (optional)</span>
+          <div className="exp-receipt" aria-labelledby={`${titleId}-receipt`} role="group">
+            {receiptFile ? (
+              <span className="exp-receipt__name">{receiptFile.name} · {sizeLabel(receiptFile.size)}</span>
+            ) : keepReceipt && expense?.receipt ? (
+              <a className="exp-receipt__name" href={`/api/trips/${tripId}/expenses/${expense.id}/receipt`} target="_blank" rel="noreferrer">
+                {expense.receipt.name}
+              </a>
+            ) : (
+              <span className="exp-receipt__name exp-receipt__name--none">No receipt</span>
+            )}
+            <button type="button" className="exp-link-btn" onClick={() => receiptInput.current?.click()}>
+              {receiptFile || (keepReceipt && expense?.receipt) ? "Replace" : "Attach receipt"}
+            </button>
+            {(receiptFile || (keepReceipt && expense?.receipt)) && (
+              <button type="button" className="exp-link-btn" onClick={removeReceipt}>Remove</button>
+            )}
+          </div>
+          {/* image types let a phone offer its camera as well as its files */}
+          <input ref={receiptInput} type="file" accept={RECEIPT_TYPES.join(",")} onChange={chooseReceipt} hidden
+            aria-label="Choose a receipt photo or PDF" />
+          <p className="bal-note bal-note--top">JPG, PNG or PDF up to 5 MB. Every member of the trip can open it.</p>
+          {fieldError("receipt")}
+        </div>
 
         {error && !Object.keys(fields).length && <p className="alert" role="alert">{error}</p>}
 

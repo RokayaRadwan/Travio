@@ -1,5 +1,6 @@
 // Budget and Balances (SRS Figure 3.7) for the side column of the Expenses tab:
-// UC-25 View budget and balances, UC-26 Set budgets (organizer), UC-28 Record repayment.
+// UC-25 View budget and balances, UC-26 Set budgets (organizer), UC-27 Set personal
+// budget (FR-56, seen only by the member), UC-28 Record repayment.
 // Selecting a budget or a person filters the expense list (onFilter).
 // Reloads whenever `version` changes (after an expense is added, edited or deleted).
 import { useEffect, useState } from "react";
@@ -8,6 +9,7 @@ import { useToast } from "../lib/toastContext";
 import { categoryLabel, formatEGP } from "../lib/money";
 import BudgetDialog from "./BudgetDialog.jsx";
 import Card from "./Card.jsx";
+import PersonalBudgetDialog from "./PersonalBudgetDialog.jsx";
 import "./Expenses.css";
 
 // What to show when a repayment couldn't be recorded (UC-28 E1, E2). If the server
@@ -17,9 +19,42 @@ function recordErrorText(err) {
   return "Couldn't record the repayment. Please try again.";
 }
 
+// FR-56: the member's private limit against the total of their own shares.
+export function PersonalBudget({ personal, onEdit }) {
+  const { limitAmount, spent, percent, level } = personal;
+  return (
+    <Card className="trip-side-card">
+      <div className="bal-head">
+        <h2 className="trip-card-title">My budget</h2>
+        <button type="button" className="exp-link-btn" onClick={onEdit}>{limitAmount ? "Edit" : "Set my budget"}</button>
+      </div>
+      {limitAmount === null ? (
+        <p className="trip-side-card__text">Set a private limit for your own share of the spending. Only you can see it.</p>
+      ) : (
+        <div className={`bal-budget bal-budget--${level} bal-personal`}>
+          <span className="bal-budget__row">
+            <span>My shares</span>
+            <span className="bal-budget__nums">{formatEGP(spent)} / {formatEGP(limitAmount)}</span>
+          </span>
+          <div className="bal-bar" role="progressbar" aria-valuenow={Math.min(percent, 100)} aria-valuemin={0} aria-valuemax={100}
+            aria-label="Personal budget used">
+            <span className="bal-bar__fill" style={{ width: `${Math.min(percent, 100)}%` }} />
+          </div>
+          {level !== "ok" && (
+            <p className="bal-budget__alert">
+              ⚠︎ {level === "over" ? `Over your budget (${percent}%)` : `You've reached ${percent}% of your budget`}
+            </p>
+          )}
+          <p className="bal-note">Only you can see this.</p>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 // The card contents, separate from loading so it's easy to test.
-export function BalancesView({ data, meMembershipId, isOrganizer, recording, recordError, onRecord, onFilter, onEditBudgets }) {
-  const { balances, suggested, budgets } = data;
+export function BalancesView({ data, meMembershipId, isOrganizer, recording, recordError, onRecord, onFilter, onEditBudgets, onEditPersonal }) {
+  const { balances, suggested, budgets, personal } = data;
   return (
     <>
       {(budgets.length > 0 || isOrganizer) && (
@@ -60,6 +95,8 @@ export function BalancesView({ data, meMembershipId, isOrganizer, recording, rec
           )}
         </Card>
       )}
+
+      {personal && <PersonalBudget personal={personal} onEdit={onEditPersonal} />}
 
       <Card className="trip-side-card">
         <h2 className="trip-card-title">Balances</h2>
@@ -111,6 +148,7 @@ export default function BalancesCard({ tripId, meMembershipId, isOrganizer, vers
   const [recording, setRecording] = useState(null);
   const [recordError, setRecordError] = useState(""); // a repayment couldn't be recorded
   const [editingBudgets, setEditingBudgets] = useState(false);
+  const [editingPersonal, setEditingPersonal] = useState(false);
   const [reloadKey, setReloadKey] = useState(0); // bump to fetch again
 
   // Fetch when the trip changes, after expense changes (version) or a reload.
@@ -153,10 +191,19 @@ export default function BalancesCard({ tripId, meMembershipId, isOrganizer, vers
   return (
     <>
       <BalancesView data={data} meMembershipId={meMembershipId} isOrganizer={isOrganizer} recording={recording}
-        recordError={recordError} onRecord={record} onFilter={onFilter} onEditBudgets={() => setEditingBudgets(true)} />
+        recordError={recordError} onRecord={record} onFilter={onFilter} onEditBudgets={() => setEditingBudgets(true)}
+        onEditPersonal={() => setEditingPersonal(true)} />
       {editingBudgets && (
         <BudgetDialog tripId={tripId} budgets={data.budgets} onClose={() => setEditingBudgets(false)}
           onSaved={() => { setEditingBudgets(false); toast("Budgets saved"); reload(); }} />
+      )}
+      {editingPersonal && (
+        <PersonalBudgetDialog tripId={tripId} limitAmount={data.personal?.limitAmount ?? null} onClose={() => setEditingPersonal(false)}
+          onSaved={(personal) => {
+            setEditingPersonal(false);
+            setData((d) => ({ ...d, personal }));
+            toast(personal.limitAmount === null ? "Personal budget removed" : "Personal budget saved");
+          }} />
       )}
     </>
   );

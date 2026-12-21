@@ -1,4 +1,4 @@
-// Live updates (FR-30, FR-39, NFR-10): one Socket.IO room per trip.
+// Live updates (FR-30, FR-39, FR-57, NFR-10): one Socket.IO room per trip.
 // After a route saves a change it calls tellTrip(). Every member with the trip open
 // gets the event and loads the new data through the normal API, so the access rules
 // stay in one place and an event never carries trip data.
@@ -58,7 +58,8 @@ function startLive(httpServer) {
 }
 
 // event: "activity:added" | "activity:updated" | "activity:deleted" |
-//        "proposal:created" | "proposal:decided" | "vote:cast" | "document:added"
+//        "proposal:created" | "proposal:decided" | "vote:cast" | "document:added" |
+//        "expense:changed" (an expense, receipt, repayment or budget changed: FR-57)
 function tellTrip(tripId, event) {
   io?.to(tripRoom(tripId)).emit(event, { tripId });
 }

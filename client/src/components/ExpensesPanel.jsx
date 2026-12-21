@@ -2,7 +2,9 @@
 // UC-23 Edit or delete expense.
 // The filter lives in Trip.jsx so the Budget and Balances card can set it too
 // (SRS Figure 3.7: selecting a category or balance opens the filtered list).
-// After any change it calls onChanged() so that card refreshes.
+// After any change it calls onChanged() so that card refreshes. It also reloads when
+// `version` goes up: another member changed something (FR-57).
+// Each expense links to its receipt, if it has one (FR-44).
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { useToast } from "../lib/toastContext";
@@ -14,9 +16,10 @@ import Pill from "./Pill.jsx";
 import "./Expenses.css";
 
 const shortDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const receiptUrl = (tripId, expenseId) => `/api/trips/${tripId}/expenses/${expenseId}/receipt`;
 
 // The list itself, separate from loading so it's easy to test.
-export function ExpenseList({ expenses, filtered, onEdit, onDelete }) {
+export function ExpenseList({ tripId, expenses, filtered, onEdit, onDelete }) {
   if (!expenses.length) {
     return (
       <p className="exp-empty">
@@ -35,6 +38,13 @@ export function ExpenseList({ expenses, filtered, onEdit, onDelete }) {
             <div className="exp-item__meta">
               {shortDate(e.expenseDate)} · Paid by {e.paidBy.name} ·{" "}
               {e.shares.length === 1 ? `for ${e.shares[0].name}` : `split ${e.shares.length} ways`}
+              {e.receipt && (
+                <>
+                  {" · "}
+                  <a className="exp-receipt-link" href={receiptUrl(tripId, e.id)} target="_blank" rel="noreferrer"
+                    aria-label={`Open the receipt for ${e.description}`}>Receipt</a>
+                </>
+              )}
             </div>
           </div>
           <div className="exp-item__amount">{formatEGP(e.amount)}</div>
@@ -74,7 +84,7 @@ export function ExpenseFilters({ filter, members, onChange }) {
   );
 }
 
-export default function ExpensesPanel({ tripId, members, meMembershipId, filter = {}, onFilterChange, onChanged }) {
+export default function ExpensesPanel({ tripId, members, meMembershipId, filter = {}, onFilterChange, onChanged, version }) {
   const toast = useToast();
   const [expenses, setExpenses] = useState(null);
   const [loadError, setLoadError] = useState("");
@@ -89,20 +99,22 @@ export default function ExpensesPanel({ tripId, members, meMembershipId, filter 
   if (filter.membershipId) query.set("membershipId", String(filter.membershipId));
   const qs = query.toString();
 
-  // Fetch when the trip, the filter or reloadKey changes. A slower, older request
-  // (e.g. after a quick filter change) is ignored, so the list never shows stale data.
+  // Fetch when the trip, the filter, reloadKey or version (a live update) changes. A slower,
+  // older request (e.g. after a quick filter change) is ignored, so the list never shows stale data.
   useEffect(() => {
     let current = true;
     api(`/trips/${tripId}/expenses${qs ? `?${qs}` : ""}`)
       .then((data) => { if (current) { setLoadError(""); setExpenses(data.expenses); } })
       .catch((err) => { if (current) setLoadError(err.message); });
     return () => { current = false; };
-  }, [tripId, qs, reloadKey]);
+  }, [tripId, qs, reloadKey, version]);
 
   const reload = () => setReloadKey((k) => k + 1);
 
-  function saved({ expense, alerts }, wasEdit) {
-    setEditing(null);
+  // receiptFailed: the expense was saved but its receipt wasn't (FR-44). The form stays
+  // open on the saved expense, with the reason beside the receipt, so it can be tried again.
+  function saved({ expense, alerts }, wasEdit, receiptFailed) {
+    setEditing(receiptFailed ? expense : null);
     toast(`${wasEdit ? "Updated" : "Added"} ${expense.description} · ${formatEGP(expense.amount)}`);
     // SRS Figure 3.7: "Food has reached 85% of its budget."
     for (const a of alerts || []) {
@@ -148,7 +160,7 @@ export default function ExpensesPanel({ tripId, members, meMembershipId, filter 
       {loadError && <p className="alert" role="alert">{loadError}</p>}
       {!expenses && !loadError && <p className="page-loading">Loading expenses…</p>}
       {expenses && (
-        <ExpenseList expenses={expenses} filtered={filtered}
+        <ExpenseList tripId={tripId} expenses={expenses} filtered={filtered}
           onEdit={(e) => setEditing(e)}
           onDelete={(e) => { setDeleteError(""); setDeleting(e); }} />
       )}

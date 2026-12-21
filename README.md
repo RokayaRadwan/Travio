@@ -162,15 +162,41 @@ A removed member's `Membership` is kept and marked with `removedAt`, so past exp
 Documents are stored in the shared database, not on a laptop's disk, so everyone can open them.
 Never select `data` in a query that lists documents.
 
+### Expenses, budgets and repayments (Rokaya)
+
+All amounts are `Int` piastres (EGP 15.50 = 1550).
+
+| Method | Path | Who | Use case |
+|---|---|---|---|
+| GET | /api/trips/:tripId/expenses | member | UC-24 (`?category=food`, `?membershipId=3` filter the list) |
+| POST | /api/trips/:tripId/expenses | member | UC-22 (returns any budget alerts) |
+| PUT | /api/trips/:tripId/expenses/:expenseId | recorder or organizer | UC-23 |
+| DELETE | /api/trips/:tripId/expenses/:expenseId | recorder or organizer | UC-23 |
+| PUT | /api/trips/:tripId/expenses/:expenseId/receipt | recorder or organizer | FR-44 (multipart, one JPG, PNG or PDF up to 5 MB in the field `receipt`; replaces the old one) |
+| DELETE | /api/trips/:tripId/expenses/:expenseId/receipt | recorder or organizer | FR-44 |
+| GET | /api/trips/:tripId/expenses/:expenseId/receipt | member | FR-44 (opens in the browser; `?download=1` saves it) |
+| GET | /api/trips/:tripId/balances | member | UC-25 (balances, suggested repayments, budgets, and the requester's own personal budget) |
+| PUT | /api/trips/:tripId/budgets | organizer | UC-26 |
+| DELETE | /api/trips/:tripId/budgets/:budgetId | organizer | UC-26 |
+| PUT | /api/trips/:tripId/personal-budget | member, for themselves | UC-27 (`{ limitAmount }`, or `null` to remove it) |
+| POST | /api/trips/:tripId/repayments | member | UC-28 |
+
+Receipts are stored in the database like documents, in the `Receipt` table, and deleted with their
+expense. The form saves the expense first and then its receipt, so a refused receipt never stops
+the expense from being saved: the form stays open with the reason, and Save changes tries again.
+A personal budget is saved on the member's own `Membership` (`personalBudget`) and only ever sent
+back to them.
+
 ### Live updates
 
 The server runs Socket.IO on the same port as the API (`src/live.js`), with one room per trip that
 only its active members can join. After saving a change, a route calls `tellTrip(tripId, event)`;
 every member with the trip open then loads the new data through the API. Events:
 `activity:added`, `activity:updated`, `activity:deleted`, `proposal:created`, `proposal:decided`,
-`vote:cast` and `document:added`. They carry only the trip's id, never trip data.
+`vote:cast`, `document:added` and `expense:changed` (an expense, receipt, repayment or budget
+changed, FR-57). They carry only the trip's id, never trip data. Setting a personal budget sends
+nothing, because nobody else sees it.
 On the client, `src/lib/useTripLive.js` listens and reconnects after the connection drops.
-Expenses don't send events yet (FR-57).
 
 ### Administration
 
