@@ -41,7 +41,7 @@ async function main() {
   for (const [user, role] of [[organizer, "organizer"], [participant, "participant"]]) {
     await prisma.membership.upsert({
       where: { tripId_userId: { tripId: trip.id, userId: user.id } },
-      update: { role },
+      update: { role, removedAt: null }, // back in the trip if someone removed them while testing
       create: { tripId: trip.id, userId: user.id, role },
     });
   }

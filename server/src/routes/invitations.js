@@ -4,6 +4,7 @@ const prisma = require("../db");
 const requireAuth = require("../middleware/requireAuth");
 const { rejectAdmin } = require("../middleware/requireAdmin");
 const { invitationStatus } = require("../lib/validate");
+const { ACTIVE, isActive } = require("../lib/members");
 
 const router = express.Router();
 
@@ -22,7 +23,7 @@ router.get("/:token", async (req, res) => {
       trip: {
         select: {
           name: true, destination: true, startDate: true, endDate: true,
-          _count: { select: { memberships: true } },
+          _count: { select: { memberships: { where: ACTIVE } } },
         },
       },
       sentBy: { select: { name: true } },
@@ -52,7 +53,7 @@ router.post("/:token/accept", requireAuth, rejectAdmin, async (req, res) => {
     const existing = await tx.membership.findUnique({
       where: { tripId_userId: { tripId: invitation.tripId, userId: req.user.id } },
     });
-    if (existing) {
+    if (isActive(existing)) {
       // Already in the trip: don't use up the link, just send them to it.
       return { status: 200, body: { tripId: invitation.tripId, alreadyMember: true } };
     }
@@ -68,9 +69,18 @@ router.post("/:token/accept", requireAuth, rejectAdmin, async (req, res) => {
     });
     if (claimed.count !== 1) return { status: 410, body: { error: STATUS_MESSAGES.used } };
 
-    await tx.membership.create({
-      data: { tripId: invitation.tripId, userId: req.user.id, role: "participant" },
-    });
+    if (existing) {
+      // Removed earlier and invited again: they get their old membership back,
+      // so their past expenses are theirs again.
+      await tx.membership.update({
+        where: { id: existing.id },
+        data: { removedAt: null, joinedAt: new Date(), role: "participant" },
+      });
+    } else {
+      await tx.membership.create({
+        data: { tripId: invitation.tripId, userId: req.user.id, role: "participant" },
+      });
+    }
     return { status: 201, body: { tripId: invitation.tripId, alreadyMember: false } };
   });
 

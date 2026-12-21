@@ -6,6 +6,7 @@ const requireAuth = require("../middleware/requireAuth");
 const { rejectAdmin } = require("../middleware/requireAdmin");
 const { requireTripMember, requireOrganizer } = require("../middleware/requireTripMember");
 const { validateTrip, normalizeEmail, parseId, EMAIL_RE } = require("../lib/validate");
+const { ACTIVE, isActive, removalError, balanceOf } = require("../lib/members");
 
 const router = express.Router();
 const INVITE_DAYS = 7;
@@ -15,9 +16,9 @@ router.use(requireAuth);
 // UC-06: only trips the user is a member of, with their role in each.
 router.get("/", async (req, res) => {
   const memberships = await prisma.membership.findMany({
-    where: { userId: req.user.id },
+    where: { userId: req.user.id, ...ACTIVE },
     include: {
-      trip: { include: { _count: { select: { memberships: true } } } },
+      trip: { include: { _count: { select: { memberships: { where: ACTIVE } } } } },
     },
     orderBy: { trip: { startDate: "asc" } },
   });
@@ -59,6 +60,7 @@ router.get("/:tripId", requireTripMember, async (req, res) => {
     where: { id: req.tripId },
     include: {
       memberships: {
+        where: ACTIVE,
         include: { user: { select: { id: true, name: true, email: true } } },
         orderBy: { joinedAt: "asc" },
       },
@@ -162,21 +164,27 @@ router.delete("/:tripId/invitations/:invitationId", requireTripMember, requireOr
   res.status(204).end();
 });
 
-// UC-12: organizer removes a participant. The organizer can't be removed.
+// UC-12: organizer removes a participant. The organizer can't be removed, and
+// neither can someone whose balance isn't settled (FR-59). The membership is
+// marked as removed, not deleted: see lib/members.js.
 router.delete("/:tripId/members/:membershipId", requireTripMember, requireOrganizer, async (req, res) => {
   const membershipId = parseId(req.params.membershipId);
-  const target = membershipId
-    ? await prisma.membership.findUnique({ where: { id: membershipId } })
-    : null;
 
-  if (!target || target.tripId !== req.tripId) {
-    return res.status(404).json({ error: "Member not found" });
-  }
-  if (target.role === "organizer") {
-    return res.status(400).json({ error: "The organizer can't be removed from the trip" });
-  }
+  const problem = await prisma.$transaction(async (tx) => {
+    const target = membershipId ? await tx.membership.findUnique({ where: { id: membershipId } }) : null;
+    const inThisTrip = isActive(target) && target.tripId === req.tripId;
+    const balance = inThisTrip ? await balanceOf(tx, req.tripId, target.id) : 0;
 
-  await prisma.membership.delete({ where: { id: target.id } });
+    const error = removalError(target, req.tripId, balance);
+    if (error) return error;
+
+    await tx.membership.update({ where: { id: target.id }, data: { removedAt: new Date() } });
+    // Their votes no longer count on proposals that are still open.
+    await tx.vote.deleteMany({ where: { membershipId: target.id, proposal: { status: "open" } } });
+    return null;
+  });
+
+  if (problem) return res.status(problem.status).json({ error: problem.error });
   res.status(204).end();
 });
 

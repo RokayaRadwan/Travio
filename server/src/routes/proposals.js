@@ -8,6 +8,7 @@ const prisma = require("../db");
 const requireAuth = require("../middleware/requireAuth");
 const { requireTripMember } = require("../middleware/requireTripMember");
 const { parseId } = require("../lib/validate");
+const { ACTIVE, isActive } = require("../lib/members");
 const { validateActivity, cleanActivity, overlaps, timeRange, tripDays } =
   require("./activities").helpers;
 
@@ -92,7 +93,7 @@ router.get("/trips/:tripId/proposals", requireAuth, requireTripMember, async (re
     where: { tripId: trip.id },
     include: { votes: { include: { membership: { include: { user: { select: { name: true } } } } } } },
   });
-  const memberCount = await prisma.membership.count({ where: { tripId: trip.id } });
+  const memberCount = await prisma.membership.count({ where: { tripId: trip.id, ...ACTIVE } });
   const activities = await prisma.activity.findMany({ where: { tripId: trip.id } });
 
   const result = proposals.map((p) => {
@@ -179,7 +180,7 @@ async function loadProposal(req, res) {
   const membership = proposal
     ? await prisma.membership.findUnique({ where: { tripId_userId: { tripId: proposal.tripId, userId: req.user.id } } })
     : null;
-  if (!proposal || !membership) {
+  if (!proposal || !isActive(membership)) {
     res.status(404).json({ error: "This proposal no longer exists" });
     return null;
   }

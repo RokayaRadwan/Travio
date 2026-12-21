@@ -7,6 +7,7 @@ const requireAuth = require("../middleware/requireAuth");
 const { requireAdmin } = require("../middleware/requireAdmin");
 const { parseId } = require("../lib/validate");
 const { statusChangeError } = require("../lib/roles");
+const { ACTIVE } = require("../lib/members");
 
 const router = express.Router();
 router.use(requireAuth, requireAdmin);
@@ -36,7 +37,7 @@ router.get("/health", async (req, res) => {
 
 const userFields = {
   id: true, name: true, email: true, role: true, createdAt: true, suspendedAt: true,
-  _count: { select: { memberships: true } },
+  _count: { select: { memberships: { where: ACTIVE } } },
 };
 const publicUser = ({ _count, ...u }) => ({ ...u, tripCount: _count.memberships });
 

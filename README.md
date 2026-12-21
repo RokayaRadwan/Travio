@@ -114,6 +114,10 @@ router.delete("/:id", requireOrganizer, async (req, res) => { /* organizer only 
 Mount it in `src/app.js`, e.g. `app.use("/api/trips/:tripId/expenses", expenseRoutes)`.
 Non-members get 404, non-organizers get 403. Money is always an `Int` in piastres.
 
+A removed member's `Membership` is kept and marked with `removedAt`, so past expenses still add up.
+`requireTripMember` already treats them as a non-member. If you query memberships yourself, add
+`...ACTIVE` from `src/lib/members.js` to the `where` to skip them, and never delete a membership.
+
 ## API (accounts & trips)
 
 | Method | Path | Who | Use case |
@@ -174,7 +178,7 @@ Non-members get 404, non-organizers get 403. Money is always an `Int` in piastre
 | UC-09 Invite members | Partial — link works; email delivery not started |
 | UC-10 Respond to invitation | Working — accept or decline via link |
 | UC-11 Edit trip details | Working |
-| UC-12 Remove member | Working |
+| UC-12 Remove member | Working (the member's balance must be settled first) |
 | UC-13 View itinerary | Working (weather and travel times not started) |
 | UC-14 Add activity | Working |
 | UC-15 Edit or move activity | Working |
