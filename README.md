@@ -144,7 +144,7 @@ client/src/
   api.js, auth.jsx, authContext.js   fetch helper, session state, RequireAuth
   pages/                             Landing, Login, Register, ForgotPassword, ResetPassword, Home,
                                      Settings, CreateTrip, Trip, Join, NotFound
-  pages/admin/                       admin area: system health and user accounts (UC-29, UC-31)
+  pages/admin/                       admin area: system health, abuse reports, user accounts (UC-29–31)
   itinerary/                         Itinerary and Decisions tabs, activity form (Jana)
   components/                        shared UI (Dialog, Button, Card, Tabs, toasts, HomeSidebar,
                                      NotificationBell, DestinationField), the trip's
@@ -230,6 +230,7 @@ A removed member's `Membership` is kept and marked with `removedAt`, so past exp
 | GET | /api/trips/:tripId/invitations | organizer | UC-09 (pending list) |
 | DELETE | /api/trips/:tripId/invitations/:invitationId | organizer | UC-09 (cancel) |
 | DELETE | /api/trips/:tripId/members/:membershipId | organizer | UC-12 |
+| POST | /api/trips/:tripId/reports | member | UC-30 (report another member: `membershipId`, `reason`, `details`) |
 
 ### Itinerary and proposals (Jana)
 
@@ -304,7 +305,7 @@ What creates one (never for the person who made the change): an invitation email
 existing account; someone joining or declining your invitation; being removed from a trip; trip
 details changed; an activity added, changed or removed; a proposal made or decided; an expense
 you share added or changed; a budget reaching its alert level or going over (once, when it
-happens); a repayment recorded to you or confirmed.
+happens); a repayment recorded to you or confirmed; an administrator's decision on your report.
 
 ### Administration
 
@@ -313,6 +314,8 @@ happens); a repayment recorded to you or confirmed.
 | GET | /api/admin/health | admin | UC-31 |
 | GET | /api/admin/users?q= | admin | UC-29 |
 | POST | /api/admin/users/:id/suspend, /restore | admin | UC-29 |
+| GET | /api/admin/reports?status=closed | admin | UC-30 (open reports by default, oldest first) |
+| POST | /api/admin/reports/:id/resolve | admin | UC-30 (`action`: `suspend` or `dismiss`) |
 
 ## Git workflow
 
@@ -354,7 +357,8 @@ happens); a repayment recorded to you or confirmed.
 | UC-28 Record repayment | Working — the payer records the full amount, or part of it with Other amount, and the receiver confirms or rejects it; once confirmed, the payer or the organizer can delete it (FR-51) |
 | UC-29 Manage user accounts | Working — search, suspend, restore (no "resend verification" until FR-02) |
 | UC-31 Monitor system health | Partial — API and database checked; email, maps and weather not connected yet |
-| UC-17, UC-30 | Not started (Later; UC-30 waits for open question 3) |
+| UC-30 Review abuse reports | Working — members report another member from the trip's Members tab (flag button); the admin suspends the account (closing every open report about them) or dismisses the report, and the reporter is notified. Reports are made in the app, not by email |
+| UC-17 | Not started (Later) |
 
 ## Known issues
 

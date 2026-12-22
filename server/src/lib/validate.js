@@ -75,6 +75,18 @@ function newPasswordError(password) {
   return null;
 }
 
+// UC-30: an abuse report. Returns { data: { reason, details } } or { errors }.
+const REPORT_REASONS = ["harassment", "spam", "inappropriate", "other"];
+function validateReport(body = {}) {
+  const reason = body.reason;
+  const details = clean(body.details) || null;
+  const errors = {};
+  if (!REPORT_REASONS.includes(reason)) errors.reason = "Choose a reason";
+  if (reason === "other" && !details) errors.details = "Say what happened";
+  if (details && details.length > 1000) errors.details = "Keep it under 1000 characters";
+  return Object.keys(errors).length ? { errors } : { data: { reason, details } };
+}
+
 // "valid" | "used" | "declined" | "expired" for an Invitation row.
 function invitationStatus(invitation, now = new Date()) {
   if (invitation.usedAt) return "used";
@@ -101,6 +113,8 @@ module.exports = {
   validateTrip,
   validateProfile,
   newPasswordError,
+  validateReport,
+  REPORT_REASONS,
   invitationStatus,
   EMAIL_RE,
 };

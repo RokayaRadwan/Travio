@@ -5,7 +5,7 @@ const prisma = require("../db");
 const requireAuth = require("../middleware/requireAuth");
 const { rejectAdmin } = require("../middleware/requireAdmin");
 const { requireTripMember, requireOrganizer } = require("../middleware/requireTripMember");
-const { validateTrip, normalizeEmail, parseId, EMAIL_RE } = require("../lib/validate");
+const { validateTrip, validateReport, normalizeEmail, parseId, EMAIL_RE } = require("../lib/validate");
 const { ACTIVE, isActive, removalError, balanceOf } = require("../lib/members");
 const { stopTripUpdates, tellTrip } = require("../live");
 const { sendMail } = require("../lib/mail");
@@ -256,6 +256,24 @@ router.delete("/:tripId/members/:membershipId", requireTripMember, requireOrgani
   stopTripUpdates(removedUserId, req.tripId);
   await notify([removedUserId], { type: "removed", message: `You were removed from “${await tripName(req.tripId)}”` });
   res.status(204).end();
+});
+
+// UC-30: a member reports another member of this trip for abuse; an administrator
+// reviews it in the admin area. One open report per person about the same member.
+router.post("/:tripId/reports", requireTripMember, async (req, res) => {
+  const membershipId = parseId(req.body?.membershipId);
+  const target = membershipId ? await prisma.membership.findUnique({ where: { id: membershipId } }) : null;
+  if (!target || target.tripId !== req.tripId) return res.status(404).json({ error: "This member isn't in the trip" });
+  if (target.userId === req.user.id) return res.status(400).json({ error: "You can't report yourself" });
+
+  const { data, errors } = validateReport(req.body);
+  if (errors) return res.status(400).json({ error: "Please fix the highlighted fields", fields: errors });
+
+  const open = await prisma.report.findFirst({ where: { reporterId: req.user.id, reportedUserId: target.userId, status: "open" } });
+  if (open) return res.status(409).json({ error: "You've already reported them. An administrator will review it." });
+
+  await prisma.report.create({ data: { ...data, reporterId: req.user.id, reportedUserId: target.userId, tripId: req.tripId } });
+  res.status(201).json({ ok: true });
 });
 
 module.exports = router;

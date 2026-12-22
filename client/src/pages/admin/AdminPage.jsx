@@ -1,7 +1,6 @@
-// Admin (Admin.dc.html): UC-31 Monitor system health and UC-29 Manage user
-// accounts (search, suspend, restore). UC-30 Review abuse reports is hidden
-// until the team decides where reports come from (open question 3), and
-// "Resend verification" waits for email verification (FR-02).
+// Admin (Admin.dc.html): UC-31 Monitor system health, UC-30 Review abuse reports
+// (members report each other from a trip's Members tab) and UC-29 Manage user
+// accounts (search, suspend, restore).
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api";
 import { useAuth } from "../../authContext";
@@ -9,6 +8,8 @@ import { Button } from "../../components/Button.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import Icon from "../../components/Icon.jsx";
 import Pill from "../../components/Pill.jsx";
+import { reasonLabel } from "../../lib/reports";
+import { timeAgo } from "../../lib/format";
 import { useToast } from "../../lib/toastContext";
 import useTitle from "../../lib/useTitle";
 import AdminLayout from "./AdminLayout.jsx";
@@ -62,7 +63,110 @@ function HealthSection() {
   );
 }
 
-function UsersSection() {
+function ReportsSection({ onChanged }) {
+  const toast = useToast();
+  const [view, setView] = useState("open"); // "open" | "closed"
+  const [data, setData] = useState(null); // { reports, open }
+  const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState(null);
+  const [suspending, setSuspending] = useState(null); // report awaiting confirmation
+  const [actionError, setActionError] = useState("");
+
+  const load = useCallback(() => {
+    api(`/admin/reports${view === "closed" ? "?status=closed" : ""}`)
+      .then((d) => { setData(d); setError(""); })
+      .catch((err) => setError(err.message));
+  }, [view]);
+
+  useEffect(load, [load]);
+
+  async function resolve(report, action) {
+    setBusyId(report.id);
+    setActionError("");
+    try {
+      const { closed } = await api(`/admin/reports/${report.id}/resolve`, { method: "POST", body: { action } });
+      if (action === "suspend") {
+        toast(`${report.reported.name} is suspended${closed > 1 ? `. Closed ${closed} reports about them` : ""}`);
+        setSuspending(null);
+        onChanged();
+      } else {
+        toast("Report dismissed");
+      }
+      load();
+    } catch (err) {
+      if (action === "suspend") setActionError(err.message);
+      else toast(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const reports = data?.reports;
+  return (
+    <section id="reports" className="admin-sec" aria-labelledby="reports-title">
+      <div className="admin-sec__head">
+        <h2 id="reports-title" className="admin-sec__title">
+          Abuse reports{data?.open ? <span className="admin-count">{data.open} open</span> : null}
+        </h2>
+        <div className="admin-seg" role="group" aria-label="Which reports">
+          {[["open", "Open"], ["closed", "Reviewed"]].map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={view === id}
+              onClick={() => { if (view !== id) { setData(null); setView(id); } }}>{label}</button>
+          ))}
+        </div>
+      </div>
+      {error && <p className="alert" role="alert">{error}</p>}
+      {reports && reports.length === 0 && (
+        <p className="admin-muted">{view === "open" ? "No reports waiting. Members can report someone from a trip's Members tab." : "No reviewed reports yet."}</p>
+      )}
+      {reports && reports.length > 0 && (
+        <ul className="report-list">
+          {reports.map((r) => (
+            <li key={r.id} className="report-item">
+              <div className="report-item__body">
+                <div className="report-item__top">
+                  <b>{r.reported.name}</b>
+                  <span className="admin-muted">{r.reported.email}</span>
+                  {r.reported.suspended && <Pill tone="rose">Suspended</Pill>}
+                </div>
+                <div className="report-item__reason">{reasonLabel(r.reason)}</div>
+                {r.details && <p className="report-item__details">{r.details}</p>}
+                <div className="admin-muted">
+                  Reported by {r.reporter.name}{r.trip ? ` in “${r.trip.name}”` : ""} · {timeAgo(r.createdAt)}
+                  {r.status !== "open" && ` · ${r.status === "actioned" ? "Suspended" : "Dismissed"} by ${r.resolvedBy ?? "an administrator"} ${timeAgo(r.resolvedAt)}`}
+                </div>
+              </div>
+              {r.status === "open" && (
+                <div className="report-item__actions">
+                  <Button variant="outline" size="sm" onClick={() => resolve(r, "dismiss")} disabled={busyId === r.id}>Dismiss</Button>
+                  {!r.reported.suspended && (
+                    <Button variant="coral" size="sm" onClick={() => { setActionError(""); setSuspending(r); }} disabled={busyId === r.id}>Suspend account</Button>
+                  )}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {suspending && (
+        <ConfirmDialog
+          icon="userMinus"
+          title={`Suspend ${suspending.reported.name}?`}
+          confirmLabel="Suspend account"
+          onConfirm={() => resolve(suspending, "suspend")}
+          onCancel={() => setSuspending(null)}
+          busy={busyId === suspending.id}
+          error={actionError}
+        >
+          They'll be logged out and can't log in until you restore the account. Every open report about them is closed, and the people who reported them are told.
+        </ConfirmDialog>
+      )}
+    </section>
+  );
+}
+
+function UsersSection({ version }) {
   const { user: me } = useAuth();
   const toast = useToast();
   const [query, setQuery] = useState("");
@@ -81,7 +185,7 @@ function UsersSection() {
         .catch((err) => setError(err.message));
     }, q ? 250 : 0);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, version]);
 
   const replace = (updated) => setUsers((list) => list.map((u) => (u.id === updated.id ? updated : u)));
 
@@ -179,6 +283,7 @@ function UsersSection() {
 
 export default function AdminPage() {
   useTitle("Admin");
+  const [usersVersion, setUsersVersion] = useState(0); // bumped when a report suspends someone
   return (
     <AdminLayout>
       <div className="admin-main__head">
@@ -186,7 +291,8 @@ export default function AdminPage() {
         <h1 className="admin-main__title">Admin</h1>
       </div>
       <HealthSection />
-      <UsersSection />
+      <ReportsSection onChanged={() => setUsersVersion((v) => v + 1)} />
+      <UsersSection version={usersVersion} />
     </AdminLayout>
   );
 }
