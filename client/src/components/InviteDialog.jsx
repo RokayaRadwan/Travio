@@ -1,11 +1,13 @@
 // UC-09 Invite members (Overlays.dc.html). The organizer shares a single-use
-// link that expires in 7 days and sees the pending invitations, which can be
-// cancelled. Inviting by email waits for email sending (FR-13), so it's hidden.
+// link that expires in 7 days, or sends one to an email address (FR-13), and sees
+// the pending invitations, which can be cancelled.
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../api";
 import { useToast } from "../lib/toastContext";
+import { Button } from "./Button.jsx";
 import CopyLink from "./CopyLink.jsx";
 import Dialog, { DialogHeader } from "./Dialog.jsx";
+import Field from "./Field.jsx";
 import "./InviteDialog.css";
 
 const shortDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
@@ -26,6 +28,9 @@ export default function InviteDialog({ tripId, invites, onInvitesChange, onClose
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const autoCreated = useRef(false);
+  const [email, setEmail] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [sending, setSending] = useState(false);
 
   async function makeLink({ quiet = false } = {}) {
     setBusy(true);
@@ -41,9 +46,31 @@ export default function InviteDialog({ tripId, invites, onInvitesChange, onClose
     }
   }
 
+  // FR-13: a link of its own, emailed to that address.
+  async function sendByEmail(e) {
+    e.preventDefault();
+    setEmailError("");
+    setError("");
+    setSending(true);
+    try {
+      const { invitation, emailed } = await api(`/trips/${tripId}/invitations`, { method: "POST", body: { email } });
+      onInvitesChange((list) => [invitation, ...(list || [])]);
+      setEmail("");
+      toast(emailed ? `Invitation sent to ${invitation.email}` : `Couldn't send the email. Share the link with ${invitation.email} yourself`);
+    } catch (err) {
+      if (err.fields?.email) setEmailError(err.fields.email);
+      else setError(err.message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  // The link to share is the newest one not made for an email address.
+  const latest = invites?.find((i) => !i.email);
+
   // Open with a link ready: if there's no pending one, make one.
   useEffect(() => {
-    if (invites && invites.length === 0 && !autoCreated.current) {
+    if (invites && !latest && !autoCreated.current) {
       autoCreated.current = true;
       makeLink({ quiet: true });
     }
@@ -60,8 +87,6 @@ export default function InviteDialog({ tripId, invites, onInvitesChange, onClose
     }
   }
 
-  const latest = invites?.[0];
-
   return (
     <Dialog labelledBy={titleId} onClose={onClose}>
       <DialogHeader id={titleId} title="Invite people" onClose={onClose} />
@@ -74,6 +99,16 @@ export default function InviteDialog({ tripId, invites, onInvitesChange, onClose
           <button type="button" className="invite__link-btn" onClick={() => makeLink()} disabled={busy}>Make a new link</button>
         </p>
       </div>
+
+      <form className="invite__section invite__email" onSubmit={sendByEmail} noValidate>
+        <div className="mono-label invite__label">Or send it by email</div>
+        <div className="invite__email-row">
+          <Field id="invite-email" label="Email address" type="email" placeholder="friend@example.com" value={email}
+            onChange={(e) => setEmail(e.target.value)} error={emailError} autoComplete="off" required />
+          <Button type="submit" disabled={sending || !email.trim()}>{sending ? "Sending…" : "Send invite"}</Button>
+        </div>
+        <p className="invite__muted">They get their own link, which also expires in 7 days.</p>
+      </form>
 
       {error && <p className="alert" role="alert">{error}</p>}
 
