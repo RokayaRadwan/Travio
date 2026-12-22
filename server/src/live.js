@@ -5,7 +5,7 @@
 const { Server } = require("socket.io");
 const cookieParser = require("cookie-parser");
 const prisma = require("./db");
-const { readSession } = require("./lib/session");
+const { readSessionDetails, sessionOutdated } = require("./lib/session");
 const { parseId } = require("./lib/validate");
 const { isActive } = require("./lib/members");
 
@@ -23,9 +23,9 @@ function startLive(httpServer) {
   // Same session cookie as the API. Not logged in or suspended: no connection.
   io.use(async (socket, next) => {
     try {
-      const userId = readSession(socket.request);
-      const user = userId ? await prisma.user.findUnique({ where: { id: userId } }) : null;
-      if (!user || user.suspendedAt) return next(new Error("Please log in"));
+      const session = readSessionDetails(socket.request);
+      const user = session ? await prisma.user.findUnique({ where: { id: session.userId } }) : null;
+      if (!user || user.suspendedAt || sessionOutdated(user, session.startedAt)) return next(new Error("Please log in"));
       socket.data.userId = user.id;
       next();
     } catch (err) {

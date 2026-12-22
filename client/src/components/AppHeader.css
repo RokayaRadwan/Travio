@@ -21,3 +21,5 @@
   text-decoration: none;
 }
 .app-header__back:hover { color: var(--ink); }
+.app-header__me { display: inline-flex; border-radius: 999px; }
+.app-header__me:hover { opacity: 0.85; }

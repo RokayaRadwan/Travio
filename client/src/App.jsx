@@ -8,6 +8,7 @@ import Home from "./pages/Home.jsx";
 import CreateTrip from "./pages/CreateTrip.jsx";
 import Trip from "./pages/Trip.jsx";
 import Join from "./pages/Join.jsx";
+import Settings from "./pages/Settings.jsx";
 import NotFound from "./pages/NotFound.jsx";
 import AdminPage from "./pages/admin/AdminPage.jsx";
 
@@ -29,6 +30,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/join/:token" element={<Join />} />
+      <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
       <Route path="/trips/new" element={<RequireAuth><CreateTrip /></RequireAuth>} />
       <Route path="/trips/:tripId" element={<RequireAuth><Trip /></RequireAuth>} />
       {/* Jana: /trips/:tripId/itinerary   Rokaya: /trips/:tripId/expenses, /trips/:tripId/budget */}

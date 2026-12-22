@@ -137,10 +137,11 @@ To skip steps 1 to 5, log in as `organizer@travio.test` and, in the private wind
 client/src/
   App.jsx, main.jsx                  routes and start-up
   api.js, auth.jsx, authContext.js   fetch helper, session state, RequireAuth
-  pages/                             Landing, Login, Register, Home, CreateTrip, Trip, Join, NotFound
+  pages/                             Landing, Login, Register, Home, Settings, CreateTrip, Trip,
+                                     Join, NotFound
   pages/admin/                       admin area: system health and user accounts (UC-29, UC-31)
   itinerary/                         Itinerary and Decisions tabs, activity form (Jana)
-  components/                        shared UI (Dialog, Button, Card, Tabs, toasts), the trip's
+  components/                        shared UI (Dialog, Button, Card, Tabs, toasts, HomeSidebar), the trip's
                                      dialogs (invite, edit trip), DocumentsPanel (Jana), and the
                                      Expenses tab: ExpensesPanel, AddExpenseDialog, BalancesCard,
                                      BudgetDialog, PersonalBudgetDialog (Rokaya)
@@ -154,8 +155,8 @@ server/
   scripts/make-admin.js              npm run make-admin -- someone@example.com
   src/app.js                         Express app and route mounting
   src/middleware/                    requireAuth, requireTripMember, requireOrganizer, requireAdmin
-  src/routes/                        auth, trips, invitations, activities, proposals, documents,
-                                     expenses, admin
+  src/routes/                        auth, account, trips, invitations, activities, proposals,
+                                     documents, expenses, admin
   src/lib/                           validation, session cookie, money, members, roles, documents
   src/live.js                        live updates (Socket.IO)
   test/                              npm test (node --test)
@@ -205,6 +206,8 @@ A removed member's `Membership` is kept and marked with `removedAt`, so past exp
 | POST | /api/auth/login | anyone | UC-02 |
 | POST | /api/auth/logout | anyone | UC-04 |
 | GET | /api/auth/me | logged in | — |
+| PUT | /api/account/profile | logged in | UC-05 (a new email needs `currentPassword`) |
+| PUT | /api/account/password | logged in | UC-05 (ends the account's other sessions) |
 | GET | /api/trips | logged in | UC-06 |
 | POST | /api/trips | logged in | UC-08 |
 | GET | /api/trips/:tripId | member | — |
@@ -296,6 +299,7 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 | UC-01 Register account | Working (no verification email yet) |
 | UC-02 Log in | Working (2FA and lockout: not started; every session lasts 7 days) |
 | UC-04 Log out | Working |
+| UC-05 Manage profile and settings | Working — change name, email (with the current password) and password; a new password logs out every other session |
 | UC-06 View my trips | Working |
 | UC-08 Create trip | Working |
 | UC-09 Invite members | Partial — link works; email delivery not started |
@@ -319,7 +323,7 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 | UC-28 Record repayment | Working — the payer records the full amount, or part of it with Other amount, and the receiver confirms or rejects it; once confirmed, the payer or the organizer can delete it (FR-51) |
 | UC-29 Manage user accounts | Working — search, suspend, restore (no "resend verification" until FR-02) |
 | UC-31 Monitor system health | Partial — API and database checked; email, maps and weather not connected yet |
-| UC-03, UC-05, UC-07, UC-17, UC-30 | Not started (Later; UC-30 waits for open question 3) |
+| UC-03, UC-07, UC-17, UC-30 | Not started (Later; UC-30 waits for open question 3) |
 
 ## Known issues
 

@@ -31,17 +31,30 @@ function endSession(res) {
   res.clearCookie(COOKIE_NAME, cookieOptions());
 }
 
-// Returns the user id from the cookie, or null if missing/invalid/expired.
-function readSession(req) {
+// Returns { userId, startedAt } from the cookie (startedAt in whole seconds, as the
+// token stores it), or null if missing/invalid/expired.
+function readSessionDetails(req) {
   const token = req.cookies?.[COOKIE_NAME];
   if (!token) return null;
   try {
     const payload = jwt.verify(token, getSecret());
-    const id = Number(payload.sub);
-    return Number.isInteger(id) ? id : null;
+    const userId = Number(payload.sub);
+    return Number.isInteger(userId) ? { userId, startedAt: payload.iat } : null;
   } catch {
     return null;
   }
 }
 
-module.exports = { startSession, endSession, readSession, getSecret, COOKIE_NAME };
+// Returns the user id from the cookie, or null if missing/invalid/expired.
+function readSession(req) {
+  return readSessionDetails(req)?.userId ?? null;
+}
+
+// A session started before the account's password last changed (UC-03, UC-05) is over.
+// Compared in whole seconds: the session started right after the change still counts.
+function sessionOutdated(user, startedAt) {
+  if (!user.passwordChangedAt) return false;
+  return !(startedAt >= Math.floor(user.passwordChangedAt.getTime() / 1000));
+}
+
+module.exports = { startSession, endSession, readSession, readSessionDetails, sessionOutdated, getSecret, COOKIE_NAME };
