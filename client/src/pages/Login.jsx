@@ -11,7 +11,7 @@ import useTitle from "../lib/useTitle";
 
 export default function Login() {
   useTitle("Log in");
-  const { user, login } = useAuth();
+  const { user, ended, login } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = params.get("next") || "/";
@@ -44,8 +44,11 @@ export default function Login() {
           onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
         <Field id="password" label="Password" type="password" value={password}
           onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
-        {!error && params.get("suspended") && (
+        {!error && ended === "suspended" && (
           <p className="alert" role="alert">This account is suspended. Contact the Travio team if you think this is a mistake.</p>
+        )}
+        {!error && ended === "expired" && (
+          <p className="alert" role="alert">Your session has ended. Please log in again.</p>
         )}
         {error && <p className="alert" role="alert">{error}</p>}
         <Button type="submit" size="lg" block disabled={busy}>{busy ? "Logging in…" : "Log in"}</Button>
