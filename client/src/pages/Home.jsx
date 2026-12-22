@@ -14,9 +14,10 @@ import useTitle from "../lib/useTitle";
 import "./Home.css";
 
 // Only "My trips" has a backend so far; the rest show as "Soon".
+// Balances across trips is not part of the final version: each trip's
+// balances are on its Expenses tab (UC-25).
 const SOON = [
   { label: "Invitations", icon: "mail" },
-  { label: "Balances", icon: "swap" },
   { label: "Settings", icon: "settings" },
 ];
 
