@@ -174,7 +174,7 @@ export default function Trip() {
   }
 
   const band = bandFor(trip.id);
-  const latestInvite = invites?.[0];
+  const latestInvite = invites?.find((i) => !i.email); // links emailed to someone are theirs (FR-13)
   const meMembershipId = trip.members.find((m) => m.userId === user?.id)?.membershipId;
 
   function renderPanel() {

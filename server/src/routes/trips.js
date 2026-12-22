@@ -8,6 +8,7 @@ const { requireTripMember, requireOrganizer } = require("../middleware/requireTr
 const { validateTrip, normalizeEmail, parseId, EMAIL_RE } = require("../lib/validate");
 const { ACTIVE, isActive, removalError, balanceOf } = require("../lib/members");
 const { stopTripUpdates, tellTrip } = require("../live");
+const { sendMail } = require("../lib/mail");
 
 const router = express.Router();
 const INVITE_DAYS = 7;
@@ -147,8 +148,8 @@ function outsideDays(startDate, endDate) {
   return { OR: [{ day: { lt: day(startDate) } }, { day: { gt: day(endDate) } }] };
 }
 
-// UC-09: organizer creates a single-use invite link that expires in 7 days.
-// Email delivery (Nodemailer) comes later; for now the organizer copies the link.
+// UC-09: organizer creates a single-use invite link that expires in 7 days. With an
+// email address, the link is also sent there (FR-13); anyone with the link can still use it.
 router.post("/:tripId/invitations", requireTripMember, requireOrganizer, async (req, res) => {
   const email = req.body?.email ? normalizeEmail(req.body.email) : null;
   if (email && !EMAIL_RE.test(email)) {
@@ -165,7 +166,25 @@ router.post("/:tripId/invitations", requireTripMember, requireOrganizer, async (
     },
   });
 
-  res.status(201).json({ invitation: publicInvitation(invitation) });
+  let emailed = false;
+  if (email) {
+    const trip = await prisma.trip.findUnique({ where: { id: req.tripId } });
+    try {
+      await sendMail({
+        to: email,
+        subject: `${req.user.name} invited you to “${trip.name}” on Travio`,
+        text: `Hi,\n\n${req.user.name} invited you to join “${trip.name}” (${trip.destination}) on Travio, ` +
+          `where the group plans the itinerary, votes on activities and splits expenses.\n\n` +
+          `Open this link to join. It works once and expires in ${INVITE_DAYS} days:\n\n${joinLink(invitation.token)}\n\n` +
+          "If you don't know them, ignore this email.",
+      });
+      emailed = true;
+    } catch (err) {
+      console.error("Couldn't send the invitation email:", err.message);
+    }
+  }
+
+  res.status(201).json({ invitation: publicInvitation(invitation), emailed });
 });
 
 const joinLink = (token) => `${process.env.CLIENT_URL || "http://localhost:5173"}/join/${token}`;

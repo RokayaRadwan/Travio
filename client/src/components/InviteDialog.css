@@ -31,3 +31,8 @@
   cursor: pointer;
 }
 .invite__cancel:hover { text-decoration: underline; }
+.invite__email { border-top: 1px solid #EEF2F1; padding-top: 14px; }
+.invite__email-row { display: flex; gap: 10px; align-items: flex-end; }
+.invite__email-row .field { flex: 1; min-width: 0; }
+.invite__email-row .btn { flex: none; }
+@media (max-width: 520px) { .invite__email-row { flex-direction: column; align-items: stretch; } }

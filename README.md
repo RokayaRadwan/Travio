@@ -41,8 +41,8 @@ npm run dev                   # open http://localhost:5173
 After pulling changes that touch `server/prisma/`, run `npx prisma generate`. The database
 itself is shared, so whoever merged the schema change has already migrated it.
 
-**Forgot password emails (UC-03):** without `SMTP_URL` in `server/.env`, the email with the
-reset link is printed in the terminal running `npm run dev`: copy the link from there into
+**Emails (invitations, UC-09; forgot password, UC-03):** without `SMTP_URL` in `server/.env`,
+each email is printed in the terminal running `npm run dev`: copy its link from there into
 the browser. To really send it, set `SMTP_URL` (e.g. `smtps://you%40gmail.com:app-password@smtp.gmail.com:465`)
 and optionally `MAIL_FROM`.
 
@@ -163,7 +163,7 @@ server/
   src/routes/                        auth, account, trips, invitations, activities, proposals,
                                      documents, expenses, admin
   src/lib/                           validation, session cookie, money, members, roles, documents,
-                                     mail (password reset emails)
+                                     mail (invitation and password reset emails)
   src/live.js                        live updates (Socket.IO)
   test/                              npm test (node --test)
 ```
@@ -221,7 +221,7 @@ A removed member's `Membership` is kept and marked with `removedAt`, so past exp
 | POST | /api/trips | logged in | UC-08 |
 | GET | /api/trips/:tripId | member | — |
 | PUT | /api/trips/:tripId | organizer | UC-11 |
-| POST | /api/trips/:tripId/invitations | organizer | UC-09 |
+| POST | /api/trips/:tripId/invitations | organizer | UC-09 (with `email`, the link is emailed: FR-13) |
 | GET | /api/invitations/:token | anyone | UC-10 |
 | POST | /api/invitations/:token/accept | logged in | UC-10 |
 | POST | /api/invitations/:token/decline | logged in | UC-10 |
@@ -312,7 +312,7 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 | UC-05 Manage profile and settings | Working — change name, email (with the current password) and password; a new password logs out every other session |
 | UC-06 View my trips | Working |
 | UC-08 Create trip | Working |
-| UC-09 Invite members | Partial — link works; email delivery not started |
+| UC-09 Invite members | Working — share a single-use link, or send one to an email address (FR-13) |
 | UC-10 Respond to invitation | Working — accept or decline via link |
 | UC-11 Edit trip details | Working — shortening the dates lists the activities and open proposals on the removed days, and deletes them once confirmed |
 | UC-12 Remove member | Working (the member's balance must be settled first) |
@@ -337,8 +337,8 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 
 ## Known issues
 
-- No verification or invitation emails yet (FR-02, FR-13). Password reset emails are printed
-  in the server terminal unless `SMTP_URL` is set.
+- No verification email after registering (FR-02). Invitation and password reset emails are
+  printed in the server terminal unless `SMTP_URL` is set.
 - Asking for password reset links isn't rate limited.
 - Trip documents can't be deleted yet.
 - Trip details and the member list don't update live; reload to see another member's change.
