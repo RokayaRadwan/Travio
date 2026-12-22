@@ -96,6 +96,24 @@ npm run make-admin -- someone@example.com
 
 A suspended account is logged out on its next request and can't log in until an admin restores it.
 
+### Demo data (a full demo)
+
+`npm run seed:demo` (in `server/`) adds a filled-in demo next to the test data above, dated
+around the day you run it, so **run it the day before a demo**. It only adds its own six people
+and four trips; running it again rebuilds just those (new dates, passwords back to `travio123`,
+their notifications and reports reset) and leaves everything else in the database alone.
+
+| Log in as | What they see |
+|---|---|
+| nour@travio.test | Organizer of **Alexandria by the sea**, which started yesterday: map pins on most days, two overlapping activities, two open proposals, an approved and a rejected one, 7 expenses (2 with receipts), budgets with Food past its alert, a repayment waiting for her to confirm, 2 documents, a pending email invitation to Laila. Also in **Dahab diving weekend** (in 6 weeks) and the past **Siwa Oasis escape** (all settled), with an emailed invitation to **Luxor and Aswan** on the Invitations page and 5 unread notifications |
+| salma@travio.test | Participant in Alexandria with a personal budget at 85%; organizer of Dahab, where she reported Hany |
+| omar@travio.test, karim@travio.test | Other Alexandria members (Karim's repayment is waiting; Omar's is confirmed) |
+| laila@travio.test | Has Nour's invitation to Alexandria on her Invitations page |
+| hany@travio.test | The member Salma reported |
+| admin@travio.test | One open abuse report (Salma about Hany) and one already dismissed |
+
+Every password is `travio123`. If the connection drops while it runs, run it again.
+
 ## Demo flow
 
 Use two windows side by side: a normal one for the organizer and a private one for the
