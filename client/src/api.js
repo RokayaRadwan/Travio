@@ -7,6 +7,7 @@ export class ApiError extends Error {
     this.status = status;
     this.fields = body?.fields || {};
     this.suspended = Boolean(body?.suspended);
+    this.outside = body?.outside; // PUT /trips/:id: plans on days the new dates leave out
   }
 }
 

@@ -7,7 +7,7 @@ const { rejectAdmin } = require("../middleware/requireAdmin");
 const { requireTripMember, requireOrganizer } = require("../middleware/requireTripMember");
 const { validateTrip, normalizeEmail, parseId, EMAIL_RE } = require("../lib/validate");
 const { ACTIVE, isActive, removalError, balanceOf } = require("../lib/members");
-const { stopTripUpdates } = require("../live");
+const { stopTripUpdates, tellTrip } = require("../live");
 
 const router = express.Router();
 const INVITE_DAYS = 7;
@@ -90,14 +90,41 @@ router.get("/:tripId", requireTripMember, async (req, res) => {
 });
 
 // UC-11: organizer edits the trip's name, destination, dates and description (FR-16).
+// New dates that leave out days with activities or open proposals on them are refused
+// (409, listing them) until the organizer confirms with deleteOutside: true. Then those
+// activities and proposals are deleted with the change. Decided proposals stay as history.
 router.put("/:tripId", requireTripMember, requireOrganizer, async (req, res) => {
   const { data, errors } = validateTrip(req.body);
   if (errors) return res.status(400).json({ error: "Please fix the highlighted fields", fields: errors });
 
-  const trip = await prisma.trip.update({
-    where: { id: req.tripId },
-    data,
+  const outside = outsideDays(data.startDate, data.endDate);
+  const activityWhere = { tripId: req.tripId, ...outside };
+  const proposalWhere = { tripId: req.tripId, status: "open", ...outside };
+  const listed = { select: { id: true, name: true, day: true, startTime: true }, orderBy: [{ day: "asc" }, { startTime: "asc" }] };
+
+  const result = await prisma.$transaction(async (tx) => {
+    const activities = await tx.activity.findMany({ where: activityWhere, ...listed });
+    const proposals = await tx.proposal.findMany({ where: proposalWhere, ...listed });
+    const lost = activities.length + proposals.length > 0;
+    if (lost && req.body?.deleteOutside !== true) return { conflict: { activities, proposals } };
+
+    if (lost) {
+      await tx.activity.deleteMany({ where: activityWhere });
+      await tx.proposal.deleteMany({ where: proposalWhere }); // their votes go with them
+    }
+    const trip = await tx.trip.update({ where: { id: req.tripId }, data });
+    return { trip, deleted: { activities: activities.length, proposals: proposals.length } };
   });
+
+  if (result.conflict) {
+    return res.status(409).json({
+      error: "Some plans are on days you're removing",
+      outside: result.conflict,
+    });
+  }
+  const { trip, deleted } = result;
+  if (deleted.activities) tellTrip(trip.id, "activity:deleted");
+  if (deleted.proposals) tellTrip(trip.id, "proposal:decided");
 
   res.json({
     trip: {
@@ -109,8 +136,16 @@ router.put("/:tripId", requireTripMember, requireOrganizer, async (req, res) => 
       endDate: trip.endDate,
       role: req.membership.role,
     },
+    deleted,
   });
 });
+
+// Prisma filter for activities or proposals on days outside start..end. Days are
+// stored as "YYYY-MM-DD", which sort as text in date order.
+function outsideDays(startDate, endDate) {
+  const day = (date) => date.toISOString().slice(0, 10);
+  return { OR: [{ day: { lt: day(startDate) } }, { day: { gt: day(endDate) } }] };
+}
 
 // UC-09: organizer creates a single-use invite link that expires in 7 days.
 // Email delivery (Nodemailer) comes later; for now the organizer copies the link.

@@ -300,7 +300,7 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 | UC-08 Create trip | Working |
 | UC-09 Invite members | Partial — link works; email delivery not started |
 | UC-10 Respond to invitation | Working — accept or decline via link |
-| UC-11 Edit trip details | Working |
+| UC-11 Edit trip details | Working — shortening the dates lists the activities and open proposals on the removed days, and deletes them once confirmed |
 | UC-12 Remove member | Working (the member's balance must be settled first) |
 | UC-13 View itinerary | Working, with live updates (weather and travel times not started) |
 | UC-14 Add activity | Working |
@@ -324,6 +324,5 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 ## Known issues
 
 - No emails are sent yet: no verification or invitation emails (FR-02, FR-13).
-- Shortening a trip's dates hides the activities on the removed days, without a warning.
 - Trip documents can't be deleted yet.
 - Trip details and the member list don't update live; reload to see another member's change.
