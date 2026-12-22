@@ -6,8 +6,11 @@ export class ApiError extends Error {
     super(body?.error || "Something went wrong. Please try again.");
     this.status = status;
     this.fields = body?.fields || {};
+    this.suspended = Boolean(body?.suspended);
   }
 }
+
+export const SESSION_ENDED = "travio:session-ended";
 
 export async function api(path, { method = "GET", body } = {}) {
   const isForm = body instanceof FormData; // the browser sets its Content-Type
@@ -19,10 +22,11 @@ export async function api(path, { method = "GET", body } = {}) {
   });
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
-  // An admin suspended this account (UC-29): the server ended the session.
-  // Send the person to the login page with an explanation.
-  if (res.status === 401 && data?.suspended && !path.startsWith("/auth/")) {
-    window.location.assign("/login?suspended=1");
+  // The session ended: it expired, or an admin suspended the account (UC-29).
+  // AuthProvider logs the person out and the login page says why. A wrong
+  // password on the login form is a 401 too, but not a session ending.
+  if (res.status === 401 && path !== "/auth/login") {
+    window.dispatchEvent(new CustomEvent(SESSION_ENDED, { detail: { suspended: Boolean(data?.suspended) } }));
   }
   if (!res.ok) throw new ApiError(res.status, data);
   return data;

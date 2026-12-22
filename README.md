@@ -324,9 +324,6 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 ## Known issues
 
 - No emails are sent yet: no verification or invitation emails (FR-02, FR-13).
-- A suspended user who reloads the page is logged out without being told why (NFR-09).
-- If a session expires while a page is open, the app shows "Please log in" instead of opening
-  the login screen.
 - Shortening a trip's dates hides the activities on the removed days, without a warning.
 - Trip documents can't be deleted yet.
 - Trip details and the member list don't update live; reload to see another member's change.
