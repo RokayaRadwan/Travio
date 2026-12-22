@@ -10,6 +10,7 @@ const { requireTripMember } = require("../middleware/requireTripMember");
 const { parseId } = require("../lib/validate");
 const { ACTIVE, isActive } = require("../lib/members");
 const { tellTrip } = require("../live");
+const { notifyTrip, dayName } = require("../lib/notify");
 const { validateActivity, cleanActivity, overlaps, timeRange, tripDays } =
   require("./activities").helpers;
 
@@ -66,6 +67,14 @@ async function settle(proposal, trip, status) {
 
   tellTrip(proposal.tripId, "proposal:decided");
   if (approved && fits) tellTrip(proposal.tripId, "activity:added");
+  const how = status.endsWith("by_vote") ? "by vote" : "by the organizer";
+  await notifyTrip(proposal.tripId, {
+    type: "proposal_decided",
+    message: !approved
+      ? `${proposal.name} was rejected ${how} in “${trip.name}”`
+      : fits ? `${proposal.name} was approved ${how} and added to the itinerary of “${trip.name}”`
+        : `${proposal.name} was approved ${how}, but its day is outside the dates of “${trip.name}”`,
+  });
   if (!approved) return "Proposal rejected";
   return fits
     ? "Proposal approved and added to the itinerary"
@@ -173,6 +182,8 @@ router.post("/trips/:tripId/proposals", requireAuth, requireTripMember, async (r
     },
   });
   tellTrip(trip.id, "proposal:created");
+  await notifyTrip(trip.id, { except: [req.user.id], type: "proposal_created",
+    message: `${req.user.name} proposed ${proposal.name} on ${dayName(proposal.day)} in “${trip.name}”. Vote before ${dayName(proposal.day)} 00:00` });
   res.status(201).json(proposal);
 });
 

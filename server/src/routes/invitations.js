@@ -5,6 +5,7 @@ const requireAuth = require("../middleware/requireAuth");
 const { rejectAdmin } = require("../middleware/requireAdmin");
 const { invitationStatus } = require("../lib/validate");
 const { ACTIVE, isActive } = require("../lib/members");
+const { notify, tripName } = require("../lib/notify");
 
 const router = express.Router();
 
@@ -81,9 +82,14 @@ router.post("/:token/accept", requireAuth, rejectAdmin, async (req, res) => {
         data: { tripId: invitation.tripId, userId: req.user.id, role: "participant" },
       });
     }
-    return { status: 201, body: { tripId: invitation.tripId, alreadyMember: false } };
+    return { status: 201, body: { tripId: invitation.tripId, alreadyMember: false }, sentById: invitation.sentById };
   });
 
+  // Tell whoever sent the invitation that it was used (FR-10).
+  if (result.sentById) {
+    const name = await tripName(result.body.tripId);
+    await notify([result.sentById], { tripId: result.body.tripId, type: "member_joined", message: `${req.user.name} joined “${name}”` });
+  }
   res.status(result.status).json(result.body);
 });
 
@@ -100,6 +106,8 @@ router.post("/:token/decline", requireAuth, async (req, res) => {
     data: { declinedAt: new Date() },
   });
   if (claimed.count !== 1) return res.status(410).json({ error: STATUS_MESSAGES.used });
+  const name = await tripName(invitation.tripId);
+  await notify([invitation.sentById], { tripId: invitation.tripId, type: "invitation_declined", message: `${req.user.name} declined the invitation to “${name}”` });
   res.json({ declined: true });
 });
 

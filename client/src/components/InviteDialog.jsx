@@ -3,6 +3,7 @@
 // the pending invitations, which can be cancelled.
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../api";
+import { timeAgo } from "../lib/format";
 import { useToast } from "../lib/toastContext";
 import { Button } from "./Button.jsx";
 import CopyLink from "./CopyLink.jsx";
@@ -12,15 +13,7 @@ import "./InviteDialog.css";
 
 const shortDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
-function ago(iso) {
-  const mins = Math.round((Date.now() - new Date(iso)) / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins} min ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours} h ago`;
-  const days = Math.round(hours / 24);
-  return days === 1 ? "yesterday" : `${days} days ago`;
-}
+const ago = (iso) => timeAgo(iso);
 
 export default function InviteDialog({ tripId, invites, onInvitesChange, onClose }) {
   const titleId = useId();

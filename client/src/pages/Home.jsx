@@ -6,6 +6,7 @@ import { useAuth } from "../authContext";
 import { ButtonLink } from "../components/Button.jsx";
 import Icon from "../components/Icon.jsx";
 import HomeSidebar from "../components/HomeSidebar.jsx";
+import NotificationBell from "../components/NotificationBell.jsx";
 import Tabs from "../components/Tabs.jsx";
 import TicketCard from "../components/TicketCard.jsx";
 import { cityCode, firstName, formatRange, greeting, relativeToTrip, todayIso } from "../lib/format";
@@ -65,7 +66,7 @@ export default function Home() {
                 <input type="search" placeholder="Search trips or destinations" value={query} onChange={(e) => setQuery(e.target.value)} />
               </label>
             )}
-            {/* The notifications bell (UC-07) is Later, so it isn't shown yet. */}
+            <NotificationBell />
             <ButtonLink to="/trips/new"><Icon name="plus" size={18} strokeWidth={2} />New trip</ButtonLink>
           </div>
         </div>

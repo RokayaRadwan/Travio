@@ -23,3 +23,4 @@
 .app-header__back:hover { color: var(--ink); }
 .app-header__me { display: inline-flex; border-radius: 999px; }
 .app-header__me:hover { opacity: 0.85; }
+.app-header__right { display: flex; align-items: center; gap: 12px; }

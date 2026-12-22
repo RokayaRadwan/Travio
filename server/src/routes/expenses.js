@@ -25,6 +25,7 @@ const {
 } = require("../lib/money");
 const { MAX_BYTES, detectType, cleanName } = require("../lib/documents");
 const { tellTrip } = require("../live");
+const { notify, notifyTrip, tripName, usersOf, newlyAlerted, budgetAlertMessage } = require("../lib/notify");
 
 const router = express.Router({ mergeParams: true });
 router.use(requireAuth, requireTripMember); // req.user, req.tripId, req.membership
@@ -158,12 +159,32 @@ async function budgetsWithStatus(tripId) {
   });
 }
 
-// Budget alerts for the whole trip and this category (shown by the client;
-// alert emails come later).
+// Budget alerts for the whole trip and this category (shown by the client).
 async function alertsFor(tripId, category) {
   return (await budgetsWithStatus(tripId)).filter(
     (b) => b.level !== "ok" && (b.category === null || b.category === category)
   );
+}
+
+// FR-10: after an expense is added or changed, the members sharing it hear about it,
+// and everyone hears about a budget that has just reached its alert level or gone over.
+async function notifyExpense(req, expense, before = null) {
+  if (!prisma.notification) return; // the unit tests' stand-in databases
+  const trip = { name: await tripName(req.tripId) };
+  const users = await usersOf(expense.shares.map((s) => s.membershipId));
+  for (const share of expense.shares) {
+    const userId = users[share.membershipId];
+    if (!userId || userId === req.user.id) continue;
+    await notify([userId], {
+      tripId: req.tripId,
+      type: before ? "expense_changed" : "expense_added",
+      message: `${req.user.name} ${before ? "changed" : "added"} ${expense.description} (${formatEGP(expense.amount)}) in “${trip.name}”: your share is ${formatEGP(share.amount)}`,
+    });
+  }
+  const reached = newlyAlerted(await budgetsWithStatus(req.tripId), expense, before);
+  for (const budget of reached) {
+    await notifyTrip(req.tripId, { type: "budget_alert", message: `${budgetAlertMessage(budget)} in “${trip.name}”` });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -214,6 +235,7 @@ router.post("/expenses", async (req, res) => {
 
   const alerts = await alertsFor(req.tripId, expense.category);
   tellMoneyChanged(req.tripId);
+  await notifyExpense(req, expense);
   res.status(201).json({ expense: publicExpense(expense, members, req.membership), alerts });
 });
 
@@ -265,6 +287,7 @@ router.put("/expenses/:expenseId", async (req, res) => {
 
   const alerts = await alertsFor(req.tripId, expense.category);
   tellMoneyChanged(req.tripId);
+  await notifyExpense(req, expense, existing);
   res.json({ expense: publicExpense(expense, members, req.membership), alerts });
 });
 
@@ -491,6 +514,16 @@ router.post("/repayments", async (req, res) => {
   const confirmedAt = req.membership.role === "organizer" || toId === req.membership.id ? new Date() : null;
   const repayment = await prisma.repayment.create({ data: { tripId: req.tripId, fromId, toId, amount, confirmedAt } });
   tellMoneyChanged(req.tripId);
+  const nameOf = (id) => members.find((m) => m.membershipId === id)?.name;
+  const users = await usersOf([fromId, toId]);
+  if (!confirmedAt) {
+    await notify([users[toId]], { tripId: req.tripId, type: "repayment_recorded",
+      message: `${nameOf(fromId)} recorded paying you ${formatEGP(amount)}. Confirm it on the Expenses tab` });
+  } else {
+    // It counts at once (the organizer or the receiver recorded it): tell the other people in it.
+    await notify([users[fromId], users[toId]].filter((id) => id !== req.user.id), { tripId: req.tripId, type: "repayment_confirmed",
+      message: `${req.user.name} recorded a repayment of ${formatEGP(amount)} from ${nameOf(fromId)} to ${nameOf(toId)}` });
+  }
   res.status(201).json({ repayment: { ...repayment, confirmed: confirmedAt !== null } });
 });
 
@@ -523,6 +556,11 @@ router.post("/repayments/:repaymentId/confirm", async (req, res) => {
   if (isConfirmed(repayment)) return res.status(409).json({ error: "This repayment is already confirmed" });
   await prisma.repayment.update({ where: { id: repayment.id }, data: { confirmedAt: new Date() } });
   tellMoneyChanged(req.tripId);
+  const payer = (await usersOf([repayment.fromId]))[repayment.fromId];
+  if (payer !== req.user.id) {
+    await notify([payer], { tripId: req.tripId, type: "repayment_confirmed",
+      message: `${req.user.name} confirmed your repayment of ${formatEGP(repayment.amount)}` });
+  }
   res.status(204).end();
 });
 

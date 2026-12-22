@@ -10,6 +10,7 @@ const { requireTripMember } = require("../middleware/requireTripMember");
 const { parseId } = require("../lib/validate");
 const { isActive } = require("../lib/members");
 const { tellTrip } = require("../live");
+const { notifyTrip, dayName } = require("../lib/notify");
 
 // ---------- helpers ----------
 
@@ -171,6 +172,8 @@ router.post("/trips/:tripId/activities", requireAuth, requireTripMember, require
 
   const activity = await prisma.activity.create({ data: { ...data, tripId: trip.id } });
   tellTrip(trip.id, "activity:added");
+  await notifyTrip(trip.id, { except: [req.user.id], type: "activity_added",
+    message: `${req.user.name} added ${activity.name} on ${dayName(activity.day)} to “${trip.name}”` });
   res.status(201).json(activity);
 });
 
@@ -194,6 +197,8 @@ router.put("/activities/:id", requireAuth, requireActivityOrganizer, async (req,
 
   const activity = await prisma.activity.update({ where: { id: existing.id }, data });
   tellTrip(existing.tripId, "activity:updated");
+  await notifyTrip(existing.tripId, { except: [req.user.id], type: "activity_changed",
+    message: `${req.user.name} changed ${activity.name} (${dayName(activity.day)} ${activity.startTime}) in “${existing.trip.name}”` });
   res.json(activity);
 });
 
@@ -201,6 +206,8 @@ router.put("/activities/:id", requireAuth, requireActivityOrganizer, async (req,
 router.delete("/activities/:id", requireAuth, requireActivityOrganizer, async (req, res) => {
   await prisma.activity.delete({ where: { id: req.activity.id } });
   tellTrip(req.activity.tripId, "activity:deleted");
+  await notifyTrip(req.activity.tripId, { except: [req.user.id], type: "activity_deleted",
+    message: `${req.user.name} removed ${req.activity.name} (${dayName(req.activity.day)}) from “${req.activity.trip.name}”` });
   res.status(204).end();
 });
 

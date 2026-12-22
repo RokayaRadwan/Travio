@@ -6,6 +6,7 @@ import { Button } from "../components/Button.jsx";
 import Card from "../components/Card.jsx";
 import Field from "../components/Field.jsx";
 import HomeSidebar from "../components/HomeSidebar.jsx";
+import NotificationBell from "../components/NotificationBell.jsx";
 import { useToast } from "../lib/toastContext";
 import useTitle from "../lib/useTitle";
 import "./Settings.css";
@@ -102,7 +103,10 @@ export default function Settings() {
     <div className="home">
       <HomeSidebar active="settings" />
       <main className="home-main">
-        <h1 className="home-main__title">Settings</h1>
+        <div className="home-main__head">
+          <h1 className="home-main__title">Settings</h1>
+          <NotificationBell />
+        </div>
         <div className="settings-grid">
           <ProfileForm />
           <PasswordForm />

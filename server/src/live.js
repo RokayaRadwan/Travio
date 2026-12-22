@@ -64,6 +64,11 @@ function tellTrip(tripId, event) {
   io?.to(tripRoom(tripId)).emit(event, { tripId });
 }
 
+// UC-07: something for this user only (a new notification). Every tab they have open gets it.
+function tellUser(userId, event) {
+  io?.to(userRoom(userId)).emit(event);
+}
+
 // UC-12: someone removed from the trip stops getting its updates straight away.
 function stopTripUpdates(userId, tripId) {
   io?.in(userRoom(userId)).socketsLeave(tripRoom(tripId));
@@ -74,4 +79,4 @@ function disconnectUser(userId) {
   io?.in(userRoom(userId)).disconnectSockets(true);
 }
 
-module.exports = { startLive, tellTrip, stopTripUpdates, disconnectUser };
+module.exports = { startLive, tellTrip, tellUser, stopTripUpdates, disconnectUser };
