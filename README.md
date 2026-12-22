@@ -146,7 +146,8 @@ client/src/
                                      Settings, CreateTrip, Trip, Join, NotFound
   pages/admin/                       admin area: system health and user accounts (UC-29, UC-31)
   itinerary/                         Itinerary and Decisions tabs, activity form (Jana)
-  components/                        shared UI (Dialog, Button, Card, Tabs, toasts, HomeSidebar), the trip's
+  components/                        shared UI (Dialog, Button, Card, Tabs, toasts, HomeSidebar,
+                                     NotificationBell, DestinationField), the trip's
                                      dialogs (invite, edit trip), DocumentsPanel (Jana), and the
                                      Expenses tab: ExpensesPanel, AddExpenseDialog, BalancesCard,
                                      BudgetDialog, PersonalBudgetDialog (Rokaya)
@@ -162,9 +163,9 @@ server/
   src/app.js                         Express app and route mounting
   src/middleware/                    requireAuth, requireTripMember, requireOrganizer, requireAdmin
   src/routes/                        auth, account, trips, invitations, activities, proposals,
-                                     documents, expenses, admin
+                                     documents, expenses, notifications, admin
   src/lib/                           validation, session cookie, money, members, roles, documents,
-                                     mail (invitation and password reset emails)
+                                     mail (invitation and password reset emails), notify (the bell)
   src/live.js                        live updates (Socket.IO)
   test/                              npm test (node --test)
 ```
@@ -287,6 +288,24 @@ changed, FR-57). They carry only the trip's id, never trip data. Setting a perso
 nothing, because nobody else sees it.
 On the client, `src/lib/useTripLive.js` listens and reconnects after the connection drops.
 
+Notifications (UC-07) use a room per user instead: after saving one, `lib/notify.js` calls
+`tellUser(userId, "notification:new")` and the bell (`components/NotificationBell.jsx`) reloads
+its list. The bell also checks once a minute in case the connection was lost.
+
+### Notifications (UC-07, FR-10)
+
+| Method | Path | Who | Use case |
+|---|---|---|---|
+| GET | /api/notifications | logged in | UC-07 (the newest 30 and the unread count) |
+| POST | /api/notifications/:id/read | logged in | UC-07 |
+| POST | /api/notifications/read-all | logged in | UC-07 |
+
+What creates one (never for the person who made the change): an invitation emailed to an
+existing account; someone joining or declining your invitation; being removed from a trip; trip
+details changed; an activity added, changed or removed; a proposal made or decided; an expense
+you share added or changed; a budget reaching its alert level or going over (once, when it
+happens); a repayment recorded to you or confirmed.
+
 ### Administration
 
 | Method | Path | Who | Use case |
@@ -312,6 +331,7 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 | UC-04 Log out | Working |
 | UC-05 Manage profile and settings | Working — change name, email (with the current password) and password; a new password logs out every other session |
 | UC-06 View my trips | Working |
+| UC-07 View notifications | Working — the bell on My trips, Settings and trip pages; invitations, trip changes and budget alerts, live; mark one or all as read |
 | UC-08 Create trip | Working — destination search suggests places as you type (a built-in list of 250 places; any other place can be typed) |
 | UC-09 Invite members | Working — share a single-use link, or send one to an email address (FR-13) |
 | UC-10 Respond to invitation | Working — accept or decline via link |
@@ -334,7 +354,7 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 | UC-28 Record repayment | Working — the payer records the full amount, or part of it with Other amount, and the receiver confirms or rejects it; once confirmed, the payer or the organizer can delete it (FR-51) |
 | UC-29 Manage user accounts | Working — search, suspend, restore (no "resend verification" until FR-02) |
 | UC-31 Monitor system health | Partial — API and database checked; email, maps and weather not connected yet |
-| UC-07, UC-17, UC-30 | Not started (Later; UC-30 waits for open question 3) |
+| UC-17, UC-30 | Not started (Later; UC-30 waits for open question 3) |
 
 ## Known issues
 

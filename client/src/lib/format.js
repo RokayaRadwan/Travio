@@ -66,3 +66,14 @@ export function greeting(now = new Date()) {
   const h = now.getHours();
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
+
+// "just now", "5 min ago", "3 h ago", "yesterday", "4 days ago"
+export function timeAgo(iso, now = Date.now()) {
+  const mins = Math.round((now - new Date(iso)) / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? "yesterday" : `${days} days ago`;
+}

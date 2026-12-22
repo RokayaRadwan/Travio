@@ -3,6 +3,7 @@ import { useAuth } from "../authContext";
 import { Avatar } from "./Avatar.jsx";
 import Icon from "./Icon.jsx";
 import Logo from "./Logo.jsx";
+import NotificationBell from "./NotificationBell.jsx";
 import "./AppHeader.css";
 
 // White top bar used by the trip, create-trip and join pages (Trip.dc.html).
@@ -21,9 +22,12 @@ export default function AppHeader({ back }) {
           )}
         </div>
         {user && (
-          <Link to="/settings" className="app-header__me" aria-label="Settings">
-            <Avatar name={user.name} size={38} label={false} />
-          </Link>
+          <div className="app-header__right">
+            <NotificationBell />
+            <Link to="/settings" className="app-header__me" aria-label="Settings">
+              <Avatar name={user.name} size={38} label={false} />
+            </Link>
+          </div>
         )}
       </div>
     </header>

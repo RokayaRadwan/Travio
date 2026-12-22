@@ -9,6 +9,7 @@ const { validateTrip, normalizeEmail, parseId, EMAIL_RE } = require("../lib/vali
 const { ACTIVE, isActive, removalError, balanceOf } = require("../lib/members");
 const { stopTripUpdates, tellTrip } = require("../live");
 const { sendMail } = require("../lib/mail");
+const { notify, notifyTrip, tripName } = require("../lib/notify");
 
 const router = express.Router();
 const INVITE_DAYS = 7;
@@ -126,6 +127,7 @@ router.put("/:tripId", requireTripMember, requireOrganizer, async (req, res) => 
   const { trip, deleted } = result;
   if (deleted.activities) tellTrip(trip.id, "activity:deleted");
   if (deleted.proposals) tellTrip(trip.id, "proposal:decided");
+  await notifyTrip(trip.id, { except: [req.user.id], type: "trip_changed", message: `${req.user.name} changed the details of “${trip.name}”` });
 
   res.json({
     trip: {
@@ -169,6 +171,11 @@ router.post("/:tripId/invitations", requireTripMember, requireOrganizer, async (
   let emailed = false;
   if (email) {
     const trip = await prisma.trip.findUnique({ where: { id: req.tripId } });
+    // Someone who already has an account also sees it behind their bell (FR-10).
+    const invitee = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+    if (invitee) {
+      await notify([invitee.id], { tripId: null, type: "invited", message: `${req.user.name} invited you to “${trip.name}”`, link: `/join/${invitation.token}` });
+    }
     try {
       await sendMail({
         to: email,
@@ -247,6 +254,7 @@ router.delete("/:tripId/members/:membershipId", requireTripMember, requireOrgani
 
   if (problem) return res.status(problem.status).json({ error: problem.error });
   stopTripUpdates(removedUserId, req.tripId);
+  await notify([removedUserId], { type: "removed", message: `You were removed from “${await tripName(req.tripId)}”` });
   res.status(204).end();
 });
 
