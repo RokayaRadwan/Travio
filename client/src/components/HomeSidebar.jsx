@@ -1,4 +1,5 @@
-// Side menu of My trips and Settings (MyTrips.dc.html). `active`: "trips" | "settings".
+// Side menu of My trips, Invitations and Settings (MyTrips.dc.html).
+// `active`: "trips" | "invitations" | "settings".
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../authContext";
 import { Avatar } from "./Avatar.jsx";
@@ -8,10 +9,9 @@ import "../pages/Home.css";
 
 // Balances across trips is not part of the final version: each trip's
 // balances are on its Expenses tab (UC-25).
-// A page listing your invitations isn't built, so it shows as "Soon".
 const LINKS = [
   { id: "trips", to: "/", label: "My trips", icon: "plane" },
-  { id: "invitations", label: "Invitations", icon: "mail", soon: true },
+  { id: "invitations", to: "/invitations", label: "Invitations", icon: "mail" },
   { id: "settings", to: "/settings", label: "Settings", icon: "settings" },
 ];
 
@@ -28,11 +28,7 @@ export default function HomeSidebar({ active }) {
     <aside className="home-side">
       <div className="home-side__logo"><Logo size={32} /></div>
       <nav className="home-side__nav" aria-label="Main">
-        {LINKS.map((link) => link.soon ? (
-          <span key={link.id} className="home-side__link home-side__link--soon" aria-disabled="true">
-            <Icon name={link.icon} />{link.label}<span className="home-side__soon">Soon</span>
-          </span>
-        ) : (
+        {LINKS.map((link) => (
           <Link key={link.id} to={link.to}
             className={`home-side__link${link.id === active ? " home-side__link--active" : ""}`}
             aria-current={link.id === active ? "page" : undefined}>

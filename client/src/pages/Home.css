@@ -24,16 +24,6 @@
   text-decoration: none;
 }
 .home-side__link--active, .home-side__link--active:hover { background: var(--ink); color: #FFFFFF; }
-.home-side__link--soon { color: var(--subtle); cursor: default; }
-.home-side__soon {
-  margin-left: auto;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: var(--r-pill);
-  background: var(--bg);
-  color: var(--subtle);
-}
 .home-side__user { margin-top: auto; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--bg); }
 .home-side__who { flex: 1; min-width: 0; font-size: 14px; }
 .home-side__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -116,7 +106,6 @@
   .home-side__who { display: none; }
   .home-side__nav { order: 3; flex-basis: 100%; flex-direction: row; overflow-x: auto; gap: 6px; }
   .home-side__link { flex: none; padding: 10px 14px; }
-  .home-side__link--soon { display: none; }
   .home-main { padding-top: 24px; }
   .home-main__title { font-size: 36px; }
   .home-main__actions { flex: 1 1 100%; }
