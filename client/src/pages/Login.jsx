@@ -1,6 +1,6 @@
 // UC-02 Log in
 import { useState } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../authContext";
 import AuthLayout from "../components/AuthLayout.jsx";
 import { Button } from "../components/Button.jsx";
@@ -43,7 +43,8 @@ export default function Login() {
         <Field id="email" label="Email" type="email" placeholder="you@example.com" value={email}
           onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
         <Field id="password" label="Password" type="password" value={password}
-          onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+          onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password"
+          aside={<Link to="/forgot-password" className="auth__forgot">Forgot password?</Link>} />
         {!error && ended === "suspended" && (
           <p className="alert" role="alert">This account is suspended. Contact the Travio team if you think this is a mistake.</p>
         )}

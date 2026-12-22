@@ -41,6 +41,11 @@ npm run dev                   # open http://localhost:5173
 After pulling changes that touch `server/prisma/`, run `npx prisma generate`. The database
 itself is shared, so whoever merged the schema change has already migrated it.
 
+**Forgot password emails (UC-03):** without `SMTP_URL` in `server/.env`, the email with the
+reset link is printed in the terminal running `npm run dev`: copy the link from there into
+the browser. To really send it, set `SMTP_URL` (e.g. `smtps://you%40gmail.com:app-password@smtp.gmail.com:465`)
+and optionally `MAIL_FROM`.
+
 ## The shared database: rules
 
 All three of us use **one** Supabase database, so anything you do to it, everyone sees.
@@ -137,8 +142,8 @@ To skip steps 1 to 5, log in as `organizer@travio.test` and, in the private wind
 client/src/
   App.jsx, main.jsx                  routes and start-up
   api.js, auth.jsx, authContext.js   fetch helper, session state, RequireAuth
-  pages/                             Landing, Login, Register, Home, Settings, CreateTrip, Trip,
-                                     Join, NotFound
+  pages/                             Landing, Login, Register, ForgotPassword, ResetPassword, Home,
+                                     Settings, CreateTrip, Trip, Join, NotFound
   pages/admin/                       admin area: system health and user accounts (UC-29, UC-31)
   itinerary/                         Itinerary and Decisions tabs, activity form (Jana)
   components/                        shared UI (Dialog, Button, Card, Tabs, toasts, HomeSidebar), the trip's
@@ -157,7 +162,8 @@ server/
   src/middleware/                    requireAuth, requireTripMember, requireOrganizer, requireAdmin
   src/routes/                        auth, account, trips, invitations, activities, proposals,
                                      documents, expenses, admin
-  src/lib/                           validation, session cookie, money, members, roles, documents
+  src/lib/                           validation, session cookie, money, members, roles, documents,
+                                     mail (password reset emails)
   src/live.js                        live updates (Socket.IO)
   test/                              npm test (node --test)
 ```
@@ -205,6 +211,9 @@ A removed member's `Membership` is kept and marked with `removedAt`, so past exp
 | POST | /api/auth/register | anyone | UC-01 |
 | POST | /api/auth/login | anyone | UC-02 |
 | POST | /api/auth/logout | anyone | UC-04 |
+| POST | /api/auth/forgot-password | anyone | UC-03 (same answer whether or not the email has an account) |
+| GET | /api/auth/reset-password/:token | anyone | UC-03 (410 once used or after 1 hour) |
+| POST | /api/auth/reset-password/:token | anyone | UC-03 (sets the password and logs in) |
 | GET | /api/auth/me | logged in | — |
 | PUT | /api/account/profile | logged in | UC-05 (a new email needs `currentPassword`) |
 | PUT | /api/account/password | logged in | UC-05 (ends the account's other sessions) |
@@ -298,6 +307,7 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 |---|---|
 | UC-01 Register account | Working (no verification email yet) |
 | UC-02 Log in | Working (2FA and lockout: not started; every session lasts 7 days) |
+| UC-03 Reset forgotten password | Working — a link by email (printed in the server terminal unless `SMTP_URL` is set), single use, 1 hour; logs out every other session |
 | UC-04 Log out | Working |
 | UC-05 Manage profile and settings | Working — change name, email (with the current password) and password; a new password logs out every other session |
 | UC-06 View my trips | Working |
@@ -323,10 +333,12 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 | UC-28 Record repayment | Working — the payer records the full amount, or part of it with Other amount, and the receiver confirms or rejects it; once confirmed, the payer or the organizer can delete it (FR-51) |
 | UC-29 Manage user accounts | Working — search, suspend, restore (no "resend verification" until FR-02) |
 | UC-31 Monitor system health | Partial — API and database checked; email, maps and weather not connected yet |
-| UC-03, UC-07, UC-17, UC-30 | Not started (Later; UC-30 waits for open question 3) |
+| UC-07, UC-17, UC-30 | Not started (Later; UC-30 waits for open question 3) |
 
 ## Known issues
 
-- No emails are sent yet: no verification or invitation emails (FR-02, FR-13).
+- No verification or invitation emails yet (FR-02, FR-13). Password reset emails are printed
+  in the server terminal unless `SMTP_URL` is set.
+- Asking for password reset links isn't rate limited.
 - Trip documents can't be deleted yet.
 - Trip details and the member list don't update live; reload to see another member's change.
