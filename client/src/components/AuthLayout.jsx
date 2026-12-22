@@ -5,6 +5,7 @@ import "./AuthLayout.css";
 
 // Split layout from Login.dc.html: ink postcard panel + form column.
 // The segmented control switches between /login and /register and keeps ?next=.
+// mode: "login" | "register" | "reset" (forgot / reset password: no tab selected).
 export default function AuthLayout({ mode, next, title, subtitle, chip, children }) {
   const query = next && next !== "/" ? `?next=${encodeURIComponent(next)}` : "";
 
@@ -61,10 +62,12 @@ export default function AuthLayout({ mode, next, title, subtitle, chip, children
 
           {children}
 
-          <div className="auth__invite">
-            <span className="auth__invite-icon"><Icon name="link" size={20} strokeWidth={2} color="#8A3412" /></span>
-            <p><b>Got an invite link?</b> Open it and you'll join the trip right after you log in or sign up.</p>
-          </div>
+          {mode !== "reset" && (
+            <div className="auth__invite">
+              <span className="auth__invite-icon"><Icon name="link" size={20} strokeWidth={2} color="#8A3412" /></span>
+              <p><b>Got an invite link?</b> Open it and you'll join the trip right after you log in or sign up.</p>
+            </div>
+          )}
         </div>
       </main>
     </div>

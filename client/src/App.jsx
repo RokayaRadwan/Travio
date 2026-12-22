@@ -4,6 +4,8 @@ import { useAuth } from "./authContext";
 import Landing from "./pages/Landing.jsx";
 import Login from "./pages/Login.jsx";
 import Register from "./pages/Register.jsx";
+import ForgotPassword from "./pages/ForgotPassword.jsx";
+import ResetPassword from "./pages/ResetPassword.jsx";
 import Home from "./pages/Home.jsx";
 import CreateTrip from "./pages/CreateTrip.jsx";
 import Trip from "./pages/Trip.jsx";
@@ -29,6 +31,8 @@ export default function App() {
       <Route path="/" element={<HomeOrLanding />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password/:token" element={<ResetPassword />} />
       <Route path="/join/:token" element={<Join />} />
       <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
       <Route path="/trips/new" element={<RequireAuth><CreateTrip /></RequireAuth>} />
