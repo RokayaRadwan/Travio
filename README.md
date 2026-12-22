@@ -310,7 +310,7 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 | UC-19 Vote on proposal | Working |
 | UC-20 Decide on proposal | Working |
 | UC-21 Manage trip documents | Working — upload, open and download (no delete yet) |
-| UC-22 Add expense | Working — equal or custom split, a receipt (JPG, PNG or PDF up to 5 MB), budget alerts on screen (no alert email) |
+| UC-22 Add expense | Working — equal or custom split, a receipt (JPG, PNG or PDF up to 5 MB), budget alerts on screen |
 | UC-23 Edit or delete expense | Working — the recorder or the organizer; locked once someone in it has been removed |
 | UC-24 View expenses | Working — filters by category and person; live updates |
 | UC-25 View budget and balances | Working — budget bars, balances, fewest-transfer repayments |
@@ -323,7 +323,7 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 
 ## Known issues
 
-- No emails are sent yet: no verification, invitation or budget alert emails (FR-02, FR-13, FR-54).
+- No emails are sent yet: no verification or invitation emails (FR-02, FR-13).
 - A suspended user who reloads the page is logged out without being told why (NFR-09).
 - If a session expires while a page is open, the app shows "Please log in" instead of opening
   the login screen.
