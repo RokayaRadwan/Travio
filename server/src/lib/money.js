@@ -150,7 +150,16 @@ function budgetStatus(spent, limit, alertPercent = 80) {
   return { percent, level };
 }
 
+// FR-51: the most that `fromId` can repay `toId` without either balance changing sign:
+// what the payer still owes the group, and no more than the receiver is still owed.
+// 0 if the payer owes nothing or the receiver is owed nothing.
+function maxRepayment(balances, fromId, toId) {
+  const balanceOf = (id) => balances.find((b) => b.membershipId === id)?.balance ?? 0;
+  return Math.max(0, Math.min(-balanceOf(fromId), balanceOf(toId)));
+}
+
 module.exports = {
+  maxRepayment,
   toPiastres,
   formatEGP,
   splitEqually,

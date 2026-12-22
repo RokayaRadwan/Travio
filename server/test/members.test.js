@@ -56,7 +56,7 @@ function fakeDb({ repayments }) {
     member({ id: 2, userId: 20 }),
     member({ id: 3, userId: 30 }),
   ];
-  const calls = { deletedVotes: [] };
+  const calls = { deletedVotes: [], deletedRepayments: [] };
   const db = {
     calls,
     memberships,
@@ -69,7 +69,10 @@ function fakeDb({ repayments }) {
       delete: async () => { throw new Error("a member must be marked as removed, never deleted (FR-59)"); },
     },
     expense: { findMany: async () => [dinner] },
-    repayment: { findMany: async () => repayments },
+    repayment: {
+      findMany: async () => repayments,
+      deleteMany: async ({ where }) => { calls.deletedRepayments.push(where); },
+    },
     vote: { deleteMany: async ({ where }) => { calls.deletedVotes.push(where); } },
   };
   db.$transaction = (run) => run(db);
@@ -113,6 +116,8 @@ test("DELETE member: a settled member is marked as removed, not deleted (TC-09)"
   const res = await removeMember(db, 3);
   assert.equal(res.status, 204);
   assert.ok(db.memberships[2].removedAt instanceof Date);
+  // their repayments still waiting for confirmation are dropped; confirmed ones stay
+  assert.deepEqual(db.calls.deletedRepayments, [{ tripId: TRIP, confirmedAt: null, OR: [{ fromId: 3 }, { toId: 3 }] }]);
   assert.equal(await balanceOf(db, TRIP, 1), 10000); // still owed by member 2 only
   assert.equal(await balanceOf(db, TRIP, 2), -10000);
   assert.equal((await removeMember(db, 3)).status, 404); // already gone

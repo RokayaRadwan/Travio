@@ -29,7 +29,7 @@ function involvesRemoved(expense, removedIds) {
 async function balanceOf(db, tripId, membershipId) {
   const memberships = await db.membership.findMany({ where: { tripId }, select: { id: true } });
   const expenses = await db.expense.findMany({ where: { tripId }, include: { shares: true } });
-  const repayments = await db.repayment.findMany({ where: { tripId } });
+  const repayments = await db.repayment.findMany({ where: { tripId, confirmedAt: { not: null } } }); // only confirmed ones count
   const balances = computeBalances(memberships.map((m) => m.id), expenses, repayments);
   return balances.find((b) => b.membershipId === membershipId)?.balance ?? 0;
 }
