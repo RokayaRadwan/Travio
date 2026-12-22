@@ -94,3 +94,7 @@
 .exp-receipt__name--none { color: #5b6b6e; }
 .exp-receipt-link { color: inherit; text-decoration: underline; }
 .bal-personal { margin-top: 8px; }
+
+/* ---------- Repayments: other amount and history (FR-51) ---------- */
+.bal-repay__actions { display: flex; gap: 12px; white-space: nowrap; }
+.bal-repay__meta { color: #5b6b6e; font-size: 0.85rem; }

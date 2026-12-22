@@ -183,6 +183,10 @@ router.delete("/:tripId/members/:membershipId", requireTripMember, requireOrgani
     await tx.membership.update({ where: { id: target.id }, data: { removedAt: new Date() } });
     // Their votes no longer count on proposals that are still open.
     await tx.vote.deleteMany({ where: { membershipId: target.id, proposal: { status: "open" } } });
+    // Repayments to or from them that nobody confirmed are dropped (FR-51).
+    await tx.repayment.deleteMany({
+      where: { tripId: req.tripId, confirmedAt: null, OR: [{ fromId: target.id }, { toId: target.id }] },
+    });
     removedUserId = target.userId;
     return null;
   });

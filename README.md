@@ -118,12 +118,17 @@ To skip steps 1 to 5, log in as `organizer@travio.test` and, in the private wind
     "Food has reached 85% of its budget" appears; the participant sees the expense, its
     **Receipt** link and the new balances.
 12. Participant: **Set my budget**, for example EGP 500. Only the participant sees this card.
-13. Participant: select **Record** on the suggested repayment. Both members show as settled.
+13. Participant, who owes the money: select **Other amount** on the suggested repayment and
+    record part of it. It shows under **Waiting for confirmation**, and the balances don't change yet.
+14. Organizer, who received it: select **Confirm**. The balances change and the repayment moves to
+    **Recorded repayments**. (**Reject** instead removes it, if the money didn't arrive.)
+    The participant records the rest the same way. Once confirmed, the payer or the organizer can
+    **Delete** a repayment to correct a mistake.
 
 **Administration**
 
-14. Log in as `admin@travio.test`. The admin area opens with the system health.
-15. **Users**: search for the participant, select **Suspend**, then **Suspend account**. The
+15. Log in as `admin@travio.test`. The admin area opens with the system health.
+16. **Users**: search for the participant, select **Suspend**, then **Suspend account**. The
     participant's window logs out on its next request. Select **Restore** to undo it.
 
 ## Project structure
@@ -244,11 +249,13 @@ All amounts are `Int` piastres (EGP 15.50 = 1550).
 | PUT | /api/trips/:tripId/expenses/:expenseId/receipt | recorder or organizer | FR-44 (multipart, one JPG, PNG or PDF up to 5 MB in the field `receipt`; replaces the old one) |
 | DELETE | /api/trips/:tripId/expenses/:expenseId/receipt | recorder or organizer | FR-44 |
 | GET | /api/trips/:tripId/expenses/:expenseId/receipt | member | FR-44 (opens in the browser; `?download=1` saves it) |
-| GET | /api/trips/:tripId/balances | member | UC-25 (balances, suggested repayments, budgets, and the requester's own personal budget) |
+| GET | /api/trips/:tripId/balances | member | UC-25 (balances, suggested repayments, recorded repayments, budgets, and the requester's own personal budget) |
 | PUT | /api/trips/:tripId/budgets | organizer | UC-26 |
 | DELETE | /api/trips/:tripId/budgets/:budgetId | organizer | UC-26 |
 | PUT | /api/trips/:tripId/personal-budget | member, for themselves | UC-27 (`{ limitAmount }`, or `null` to remove it) |
-| POST | /api/trips/:tripId/repayments | member | UC-28 |
+| POST | /api/trips/:tripId/repayments | the payer or organizer | UC-28 (`{ fromId, toId, amount }`; at most what is still owed, so part of a suggestion works too. Waits for confirmation unless the organizer or the receiver records it) |
+| POST | /api/trips/:tripId/repayments/:repaymentId/confirm | its receiver or organizer | FR-50 (only confirmed repayments change the balances) |
+| DELETE | /api/trips/:tripId/repayments/:repaymentId | its payer or organizer; also its receiver while it waits | FR-51 (withdraw, reject or delete) |
 
 Receipts are stored in the database like documents, in the `Receipt` table, and deleted with their
 expense. The form saves the expense first and then its receipt, so a refused receipt never stops
@@ -309,7 +316,7 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 | UC-25 View budget and balances | Working — budget bars, balances, fewest-transfer repayments |
 | UC-26 Set trip and category budgets | Working — organizer only; alert level 1–100% |
 | UC-27 Set personal budget | Working — seen only by its owner |
-| UC-28 Record repayment | Working — the full suggested amount (partial amounts and deleting a repayment: not started) |
+| UC-28 Record repayment | Working — the payer records the full amount, or part of it with Other amount, and the receiver confirms or rejects it; once confirmed, the payer or the organizer can delete it (FR-51) |
 | UC-29 Manage user accounts | Working — search, suspend, restore (no "resend verification" until FR-02) |
 | UC-31 Monitor system health | Partial — API and database checked; email, maps and weather not connected yet |
 | UC-03, UC-05, UC-07, UC-17, UC-30 | Not started (Later; UC-30 waits for open question 3) |
@@ -321,6 +328,5 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 - If a session expires while a page is open, the app shows "Please log in" instead of opening
   the login screen.
 - Shortening a trip's dates hides the activities on the removed days, without a warning.
-- A repayment can only be recorded for the full suggested amount, and can't be deleted (FR-51).
 - Trip documents can't be deleted yet.
 - Trip details and the member list don't update live; reload to see another member's change.

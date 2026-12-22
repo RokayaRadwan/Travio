@@ -20,6 +20,8 @@ const {
   computeBalances,
   suggestRepayments,
   budgetStatus,
+  maxRepayment,
+  formatEGP,
 } = require("../lib/money");
 const { MAX_BYTES, detectType, cleanName } = require("../lib/documents");
 const { tellTrip } = require("../live");
@@ -357,26 +359,69 @@ router.get("/balances", async (req, res) => {
   const [members, expenses, repayments, budgets] = await Promise.all([
     loadMembers(req.tripId),
     prisma.expense.findMany({ where: { tripId: req.tripId }, include: { shares: true } }),
-    prisma.repayment.findMany({ where: { tripId: req.tripId } }),
+    prisma.repayment.findMany({ where: { tripId: req.tripId }, orderBy: [{ paidAt: "desc" }, { id: "desc" }] }),
     budgetsWithStatus(req.tripId),
   ]);
   const ids = members.map((m) => m.membershipId);
   const nameOf = (id) => members.find((m) => m.membershipId === id)?.name ?? "Former member";
+  const removed = removedIds(members);
+  const me = req.membership;
 
   // Worked out for everyone, so the total is always zero; removed members were
-  // settled when they left, so they aren't listed.
+  // settled when they left, so they aren't listed. Only confirmed repayments count.
   const active = new Set(activeIds(members));
-  const balances = computeBalances(ids, expenses, repayments);
+  const balances = computeBalances(ids, expenses, repayments.filter(isConfirmed));
   const suggested = suggestRepayments(balances);
+  const waiting = repayments.filter((r) => !isConfirmed(r));
+  const waitingBetween = (fromId, toId) =>
+    waiting.filter((r) => r.fromId === fromId && r.toId === toId).reduce((sum, r) => sum + r.amount, 0);
+
+  const publicRepayment = (r) => ({
+    id: r.id,
+    fromId: r.fromId,
+    fromName: nameOf(r.fromId),
+    toId: r.toId,
+    toName: nameOf(r.toId),
+    amount: r.amount,
+    paidAt: r.paidAt,
+    confirmed: isConfirmed(r),
+    canConfirm: !isConfirmed(r) && canConfirmRepayment(r, me),
+    canDelete: canDeleteRepayment(r, me) && !removed.has(r.fromId) && !removed.has(r.toId),
+  });
 
   res.json({
     totalSpent: expenses.reduce((sum, e) => sum + e.amount, 0),
     balances: balances.filter((b) => active.has(b.membershipId)).map((b) => ({ ...b, name: nameOf(b.membershipId) })),
-    suggested: suggested.map((t) => ({ ...t, fromName: nameOf(t.fromId), toName: nameOf(t.toId) })),
+    // waiting: recorded but not confirmed yet; left: what can still be recorded.
+    suggested: suggested.map((t) => {
+      const pending = waitingBetween(t.fromId, t.toId);
+      return {
+        ...t,
+        fromName: nameOf(t.fromId),
+        toName: nameOf(t.toId),
+        waiting: pending,
+        left: Math.max(0, t.amount - pending),
+        canRecord: canRecordRepayment(t.fromId, me),
+      };
+    }),
     budgets,
-    personal: personalBudget(req.membership, expenses), // only ever the requester's own
+    personal: personalBudget(me, expenses), // only ever the requester's own
+    // FR-51: repayments waiting for the receiver, then those confirmed, newest first.
+    waitingRepayments: waiting.map(publicRepayment),
+    repayments: repayments.filter(isConfirmed).map(publicRepayment),
   });
 });
+
+// Who may do what with a repayment (FR-50, FR-51). The payer records it and the
+// receiver confirms it, so both agree before the balances change. While it waits, the
+// payer can withdraw it and the receiver can reject it. Once confirmed, the payer can
+// still delete it (that only makes them owe more). The organizer can do all of these,
+// to fix mistakes; a repayment the organizer records counts at once.
+const isConfirmed = (r) => r.confirmedAt !== null;
+const canRecordRepayment = (fromId, me) => fromId === me.id || me.role === "organizer";
+const canConfirmRepayment = (r, me) => r.toId === me.id || me.role === "organizer";
+const canDeleteRepayment = (r, me) =>
+  r.fromId === me.id || me.role === "organizer" || (!isConfirmed(r) && r.toId === me.id);
 
 // FR-56: the requester's private limit compared with the sum of their own shares.
 // Returns { limitAmount: null, spent } when no limit is set.
@@ -408,11 +453,17 @@ router.put("/personal-budget", async (req, res) => {
 
 // ---------------------------------------------------------------------------
 // UC-28 Record repayment, made outside Travio. Body: { fromId, toId, amount }.
-// Any member can record one (e.g. tapping "Record" on a suggested repayment).
+// The payer records it, or the organizer. "Record" on a suggested repayment sends
+// what is left of it, "Other amount" a part (FR-51). It counts once the receiver
+// (or the organizer) confirms it; one the organizer records counts at once.
+// The amount can't be more than the payer still owes or the receiver is still owed,
+// counting repayments that are waiting, so nobody ends up owing the other way round
+// and the same repayment can't be recorded twice.
 // ---------------------------------------------------------------------------
 router.post("/repayments", async (req, res) => {
   const { fromId, toId, amount } = req.body || {};
-  const ids = activeIds(await loadMembers(req.tripId));
+  const members = await loadMembers(req.tripId);
+  const ids = activeIds(members);
   const fields = {};
   if (!ids.includes(fromId)) fields.fromId = "Choose who paid from the trip's members";
   if (!ids.includes(toId)) fields.toId = "Choose who received the money from the trip's members";
@@ -420,9 +471,75 @@ router.post("/repayments", async (req, res) => {
   if (!isAmount(amount)) fields.amount = "Enter an amount greater than zero";
   if (Object.keys(fields).length) return res.status(400).json({ error: "Please fix the highlighted fields", fields });
 
-  const repayment = await prisma.repayment.create({ data: { tripId: req.tripId, fromId, toId, amount } });
+  if (!canRecordRepayment(fromId, req.membership)) {
+    return res.status(403).json({ error: "Only the person who paid or the organizer can record a repayment" });
+  }
+
+  const [expenses, repayments] = await Promise.all([
+    prisma.expense.findMany({ where: { tripId: req.tripId }, include: { shares: true } }),
+    prisma.repayment.findMany({ where: { tripId: req.tripId } }),
+  ]);
+  const balances = computeBalances(members.map((m) => m.membershipId), expenses, repayments); // waiting ones too
+  const max = maxRepayment(balances, fromId, toId);
+  if (amount > max) {
+    fields.amount = max > 0
+      ? `Enter at most ${formatEGP(max)}, which is all that is still owed`
+      : "There's nothing left to repay between these two members";
+    return res.status(400).json({ error: "Please fix the highlighted fields", fields });
+  }
+
+  const confirmedAt = req.membership.role === "organizer" || toId === req.membership.id ? new Date() : null;
+  const repayment = await prisma.repayment.create({ data: { tripId: req.tripId, fromId, toId, amount, confirmedAt } });
   tellMoneyChanged(req.tripId);
-  res.status(201).json({ repayment });
+  res.status(201).json({ repayment: { ...repayment, confirmed: confirmedAt !== null } });
+});
+
+// Finds a repayment of this trip. Sends 404 or 409 and returns null otherwise.
+async function findRepayment(req, res) {
+  const id = parseId(req.params.repaymentId);
+  const repayment = id ? await prisma.repayment.findFirst({ where: { id, tripId: req.tripId } }) : null;
+  if (!repayment) {
+    res.status(404).json({ error: "Repayment not found" });
+    return null;
+  }
+  // A removed member left with a settled balance (FR-59); changing this would unsettle it.
+  const removed = removedIds(await loadMembers(req.tripId));
+  if (removed.has(repayment.fromId) || removed.has(repayment.toId)) {
+    res.status(409).json({ error: "This repayment includes someone who was removed from the trip, so it can't be changed" });
+    return null;
+  }
+  return repayment;
+}
+
+// ---------------------------------------------------------------------------
+// FR-50 Confirm a repayment: the receiver, or the organizer. From then on it counts.
+// ---------------------------------------------------------------------------
+router.post("/repayments/:repaymentId/confirm", async (req, res) => {
+  const repayment = await findRepayment(req, res);
+  if (!repayment) return;
+  if (!canConfirmRepayment(repayment, req.membership)) {
+    return res.status(403).json({ error: "Only the person who received the money or the organizer can confirm this repayment" });
+  }
+  if (isConfirmed(repayment)) return res.status(409).json({ error: "This repayment is already confirmed" });
+  await prisma.repayment.update({ where: { id: repayment.id }, data: { confirmedAt: new Date() } });
+  tellMoneyChanged(req.tripId);
+  res.status(204).end();
+});
+
+// ---------------------------------------------------------------------------
+// FR-51 Delete a repayment: while it waits, the payer withdraws it or the receiver
+// rejects it; once confirmed, the payer or the organizer deletes it to fix a mistake.
+// Balances are worked out again without it.
+// ---------------------------------------------------------------------------
+router.delete("/repayments/:repaymentId", async (req, res) => {
+  const repayment = await findRepayment(req, res);
+  if (!repayment) return;
+  if (!canDeleteRepayment(repayment, req.membership)) {
+    return res.status(403).json({ error: "Only the person who paid or the organizer can delete this repayment" });
+  }
+  await prisma.repayment.delete({ where: { id: repayment.id } });
+  tellMoneyChanged(req.tripId);
+  res.status(204).end();
 });
 
 // ---------------------------------------------------------------------------
