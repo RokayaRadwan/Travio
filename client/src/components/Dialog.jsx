@@ -25,6 +25,8 @@ export default function Dialog({ labelledBy, onClose, role = "dialog", wide = fa
     document.body.style.overflow = "hidden";
 
     function onKey(e) {
+      // An open suggestion list (DestinationField) closes itself on Escape, not the dialog.
+      if (e.key === "Escape" && e.target.getAttribute?.("aria-expanded") === "true") return;
       if (e.key === "Escape") {
         e.stopPropagation();
         closeRef.current?.();

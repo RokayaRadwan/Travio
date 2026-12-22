@@ -3,8 +3,8 @@ import { useId, useState } from "react";
 import { api } from "../api";
 import { Button } from "./Button.jsx";
 import Dialog, { DialogHeader } from "./Dialog.jsx";
+import DestinationField from "./DestinationField.jsx";
 import Field from "./Field.jsx";
-import Icon from "./Icon.jsx";
 import { dayLabel } from "../itinerary/helpers";
 
 const toDateInput = (iso) => (iso ? String(iso).slice(0, 10) : "");
@@ -57,8 +57,8 @@ export default function EditTripDialog({ trip, onSaved, onClose }) {
       <form className="trip-edit-form" noValidate onSubmit={save}>
         <Field id="edit-trip-name" label="Trip name *" placeholder="Alexandria weekend" value={form.name}
           onChange={update("name")} error={fields.name} required />
-        <Field id="edit-trip-destination" label="Destination *" placeholder="Alexandria, Egypt" value={form.destination}
-          onChange={update("destination")} error={fields.destination} icon={<Icon name="pin" size={18} strokeWidth={2} />} required />
+        <DestinationField id="edit-trip-destination" value={form.destination} error={fields.destination}
+          onChange={(destination) => setForm((f) => ({ ...f, destination }))} />
         <div className="trip-edit-form__dates">
           <Field id="edit-trip-start" label="Start date *" type="date" value={form.startDate}
             onChange={update("startDate")} error={fields.startDate} required />
