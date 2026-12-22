@@ -9,8 +9,8 @@ import "./Admin.css";
 
 const SECTIONS = [
   { id: "health", label: "System health" },
+  { id: "reports", label: "Abuse reports" },
   { id: "users", label: "Users" },
-  // Reports (UC-30) wait for open question 3: where reports come from.
 ];
 
 export default function AdminLayout({ children }) {

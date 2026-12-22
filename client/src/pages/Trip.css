@@ -152,3 +152,16 @@
   .trip-band__sun { width: 80px; height: 80px; right: 16px; top: 12px; }
   .trip-edit-form__dates { grid-template-columns: 1fr; }
 }
+.trip-member__report {
+  flex: none;
+  width: 36px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--subtle);
+  cursor: pointer;
+  border-radius: 8px;
+}
+.trip-member__report:hover { color: var(--coral-text); background: var(--surface-2, rgba(0, 0, 0, 0.04)); }

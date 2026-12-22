@@ -21,6 +21,7 @@ import ExpensesPanel from "../components/ExpensesPanel.jsx";
 import Icon from "../components/Icon.jsx";
 import InviteDialog from "../components/InviteDialog.jsx";
 import Pill from "../components/Pill.jsx";
+import ReportDialog from "../components/ReportDialog.jsx";
 import Tabs from "../components/Tabs.jsx";
 import Decisions from "../itinerary/Decisions.jsx";
 import { tripDays } from "../itinerary/helpers";
@@ -44,7 +45,7 @@ const TAB_IDS = TABS.map((t) => t.id);
 const shortDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const weekdayDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
-function MembersPanel({ trip, invites, isOrganizer, meId, onInvite, onRemove }) {
+function MembersPanel({ trip, invites, isOrganizer, meId, onInvite, onRemove, onReport }) {
   return (
     <>
       <div className="trip-panel__head">
@@ -65,6 +66,11 @@ function MembersPanel({ trip, invites, isOrganizer, meId, onInvite, onRemove }) 
             {isOrganizer && m.role !== "organizer" && (
               <button type="button" className="trip-member__remove" onClick={() => onRemove(m)} aria-label={`Remove ${m.name} from the trip`}>
                 Remove
+              </button>
+            )}
+            {m.userId !== meId && (
+              <button type="button" className="trip-member__report" onClick={() => onReport(m)} aria-label={`Report ${m.name}`} title={`Report ${m.name}`}>
+                <Icon name="flag" size={16} strokeWidth={2} />
               </button>
             )}
           </li>
@@ -98,6 +104,7 @@ export default function Trip() {
   const [removing, setRemoving] = useState(null); // member awaiting confirmation
   const [removeBusy, setRemoveBusy] = useState(false);
   const [removeError, setRemoveError] = useState("");
+  const [reporting, setReporting] = useState(null); // member being reported (UC-30)
   // Selected tab; ?tab=expenses opens a tab directly, so a reload keeps it.
   // Itinerary is the first tab, so it's the default.
   const [tab, setTab] = useState(() => (TAB_IDS.includes(params.get("tab")) ? params.get("tab") : "itinerary"));
@@ -207,6 +214,7 @@ export default function Trip() {
         meId={user?.id}
         onInvite={() => setInviteOpen(true)}
         onRemove={(m) => { setRemoveError(""); setRemoving(m); }}
+        onReport={setReporting}
       />
     );
   }
@@ -323,6 +331,14 @@ export default function Trip() {
         >
           They'll lose access to the trip straight away. You can invite them again later.
         </ConfirmDialog>
+      )}
+      {reporting && (
+        <ReportDialog
+          tripId={trip.id}
+          member={reporting}
+          onClose={() => setReporting(null)}
+          onSent={() => { setReporting(null); toast("Report sent. An administrator will review it."); }}
+        />
       )}
     </>
   );
