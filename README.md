@@ -136,6 +136,18 @@ To skip steps 1 to 5, log in as `organizer@travio.test` and, in the private wind
 16. **Users**: search for the participant, select **Suspend**, then **Suspend account**. The
     participant's window logs out on its next request. Select **Restore** to undo it.
 
+**Notifications, settings and reports**
+
+17. Participant: select the bell at the top. It lists what the others did, such as the approved
+    proposal from step 8 and the expense from step 11. Select one to open it, or **Mark all as read**.
+18. Select your initials at the top right to open **Settings**: change your name, your email (this
+    asks for your password) or your password. Changing the password logs out your other windows.
+19. Log out, select **Forgot password?** on the login screen and enter your email. Copy the reset
+    link from the terminal running `npm run dev`, open it, and choose a new password.
+20. Participant, **Members** tab: select the flag next to the organizer, choose a reason and send the
+    report. As `admin@travio.test`, **Abuse reports** lists it: select **Dismiss** or **Suspend account**.
+    The participant's bell then shows the decision.
+
 ## Project structure
 
 ```
@@ -362,7 +374,7 @@ happens); a repayment recorded to you or confirmed; an administrator's decision 
 
 ## Known issues
 
-- No verification email after registering (FR-02). Invitation and password reset emails are
+- There is no email verification after registering. Invitation and password reset emails are
   printed in the server terminal unless `SMTP_URL` is set.
 - Asking for password reset links isn't rate limited.
 - Trip documents can't be deleted yet.
