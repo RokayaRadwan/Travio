@@ -150,7 +150,8 @@ client/src/
                                      dialogs (invite, edit trip), DocumentsPanel (Jana), and the
                                      Expenses tab: ExpensesPanel, AddExpenseDialog, BalancesCard,
                                      BudgetDialog, PersonalBudgetDialog (Rokaya)
-  lib/                               money formatting, live updates (useTripLive), small hooks
+  lib/                               money formatting, live updates (useTripLive), destination list
+                                     and search, small hooks
   styles/tokens.css                  colours, type and spacing
 server/
   index.js                           starts the API and live updates on port 3000
@@ -311,7 +312,7 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 | UC-04 Log out | Working |
 | UC-05 Manage profile and settings | Working — change name, email (with the current password) and password; a new password logs out every other session |
 | UC-06 View my trips | Working |
-| UC-08 Create trip | Working |
+| UC-08 Create trip | Working — destination search suggests places as you type (a built-in list of 250 places; any other place can be typed) |
 | UC-09 Invite members | Working — share a single-use link, or send one to an email address (FR-13) |
 | UC-10 Respond to invitation | Working — accept or decline via link |
 | UC-11 Edit trip details | Working — shortening the dates lists the activities and open proposals on the removed days, and deletes them once confirmed |

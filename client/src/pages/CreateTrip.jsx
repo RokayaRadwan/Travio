@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { Button } from "../components/Button.jsx";
+import DestinationField from "../components/DestinationField.jsx";
 import Field from "../components/Field.jsx";
 import Icon from "../components/Icon.jsx";
 import TicketCard from "../components/TicketCard.jsx";
@@ -67,8 +68,8 @@ export default function CreateTrip() {
           </div>
 
           <Field id="trip-name" label="Trip name *" placeholder="Alexandria weekend" value={form.name} onChange={update("name")} error={fields.name} required />
-          <Field id="trip-destination" label="Destination *" placeholder="Alexandria, Egypt" value={form.destination} onChange={update("destination")}
-            error={fields.destination} icon={<Icon name="pin" size={18} strokeWidth={2} />} required />
+          <DestinationField id="trip-destination" value={form.destination} error={fields.destination}
+            onChange={(destination) => setForm((f) => ({ ...f, destination }))} />
           <div className="create__dates">
             <Field id="trip-start" label="Start date *" type="date" value={form.startDate} onChange={update("startDate")} error={fields.startDate} required />
             <Field id="trip-end" label="End date *" type="date" min={form.startDate || undefined} value={form.endDate} onChange={update("endDate")} error={fields.endDate} required />
