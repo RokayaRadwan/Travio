@@ -24,17 +24,35 @@ datasource db {
 // ---------------------------------------------------------------------------
 
 model User {
-  id           Int       @id @default(autoincrement())
-  name         String
-  email        String    @unique // stored lower-case
-  passwordHash String
-  role         String    @default("user") // "user" | "admin" (system administrator: UC-29 to UC-31)
-  suspendedAt  DateTime? // set by an admin (UC-29); a suspended account can't log in
-  createdAt    DateTime  @default(now())
+  id                Int       @id @default(autoincrement())
+  name              String
+  email             String    @unique // stored lower-case
+  passwordHash      String
+  role              String    @default("user") // "user" | "admin" (system administrator: UC-29 to UC-31)
+  suspendedAt       DateTime? // set by an admin (UC-29); a suspended account can't log in
+  // When the password last changed (UC-03, UC-05). Sessions started before it are ended.
+  passwordChangedAt DateTime?
+  createdAt         DateTime  @default(now())
 
   memberships         Membership[]
-  invitationsSent     Invitation[] @relation("InvitationSentBy")
-  invitationsAccepted Invitation[] @relation("InvitationAcceptedBy")
+  invitationsSent     Invitation[]    @relation("InvitationSentBy")
+  invitationsAccepted Invitation[]    @relation("InvitationAcceptedBy")
+  passwordResets      PasswordReset[]
+}
+
+// A "forgot password" link (UC-03, FR-06). Only a hash of the link's token is stored,
+// so someone who reads the database can't use it. Works once, for 1 hour.
+model PasswordReset {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  tokenHash String    @unique // SHA-256 of the token in the link, hex
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Trip {
@@ -57,12 +75,12 @@ model Trip {
 }
 
 model Membership {
-  id        Int       @id @default(autoincrement())
-  tripId    Int
-  userId    Int
-  role      String    @default("participant") // "organizer" | "participant"
-  joinedAt  DateTime  @default(now())
-  removedAt DateTime? // set when the organizer removes them (UC-12); kept so past expenses still add up (FR-59)
+  id             Int       @id @default(autoincrement())
+  tripId         Int
+  userId         Int
+  role           String    @default("participant") // "organizer" | "participant"
+  joinedAt       DateTime  @default(now())
+  removedAt      DateTime? // set when the organizer removes them (UC-12); kept so past expenses still add up (FR-59)
   personalBudget Int? // piastres; this member's private limit for their own shares (FR-56, UC-27). Only they see it
 
   trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
@@ -209,13 +227,13 @@ model Expense {
 // FR-44: one receipt per expense, stored in the database like trip documents (UC-21).
 // Deleted with its expense.
 model Receipt {
-  id         Int      @id @default(autoincrement())
-  expenseId  Int      @unique
-  name       String // the file's name, cleaned (lib/documents.js)
-  mimeType   String // "image/jpeg" | "image/png" | "application/pdf"
-  size       Int // bytes
-  data       Bytes // never select this for a list
-  createdAt  DateTime @default(now())
+  id        Int      @id @default(autoincrement())
+  expenseId Int      @unique
+  name      String // the file's name, cleaned (lib/documents.js)
+  mimeType  String // "image/jpeg" | "image/png" | "application/pdf"
+  size      Int // bytes
+  data      Bytes // never select this for a list
+  createdAt DateTime @default(now())
 
   expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
 }
