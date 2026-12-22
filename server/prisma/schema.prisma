@@ -32,12 +32,19 @@ model User {
   suspendedAt       DateTime? // set by an admin (UC-29); a suspended account can't log in
   // When the password last changed (UC-03, UC-05). Sessions started before it are ended.
   passwordChangedAt DateTime?
+  // Login lockout (FR-04): 5 wrong passwords in a row lock login for 15 minutes.
+  failedLogins      Int       @default(0)
+  lockedUntil       DateTime?
   createdAt         DateTime  @default(now())
 
   memberships         Membership[]
   invitationsSent     Invitation[]    @relation("InvitationSentBy")
   invitationsAccepted Invitation[]    @relation("InvitationAcceptedBy")
   passwordResets      PasswordReset[]
+  notifications       Notification[]
+  reportsMade         Report[]        @relation("ReportsMade")
+  reportsAgainst      Report[]        @relation("ReportsAgainst")
+  reportsResolved     Report[]        @relation("ReportsResolved")
 }
 
 // A "forgot password" link (UC-03, FR-06). Only a hash of the link's token is stored,
@@ -64,14 +71,16 @@ model Trip {
   endDate     DateTime
   createdAt   DateTime @default(now())
 
-  memberships Membership[]
-  invitations Invitation[]
-  activities  Activity[]
-  proposals   Proposal[]
-  expenses    Expense[]
-  budgets     Budget[]
-  repayments  Repayment[]
-  documents   Document[]
+  memberships   Membership[]
+  invitations   Invitation[]
+  activities    Activity[]
+  proposals     Proposal[]
+  expenses      Expense[]
+  budgets       Budget[]
+  repayments    Repayment[]
+  documents     Document[]
+  notifications Notification[]
+  reports       Report[]
 }
 
 model Membership {
@@ -274,4 +283,42 @@ model Repayment {
   trip Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
   from Membership @relation("RepaymentFrom", fields: [fromId], references: [id], onDelete: Cascade)
   to   Membership @relation("RepaymentTo", fields: [toId], references: [id], onDelete: Cascade)
+}
+
+// Something that happened on one of your trips, shown behind the bell (UC-07, FR-10).
+model Notification {
+  id        Int       @id @default(autoincrement())
+  userId    Int // who sees it
+  tripId    Int?
+  type      String // e.g. "invited", "member_joined", "proposal_created", "expense_added", "budget_alert"
+  message   String // the sentence shown, e.g. "Nour added Dinner: your share is EGP 150.00"
+  link      String? // where selecting it goes, e.g. "/trips/3"
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trip Trip? @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+// A member reports another member of a trip for abuse; an administrator reviews it (UC-30, FR-19).
+model Report {
+  id             Int       @id @default(autoincrement())
+  reporterId     Int
+  reportedUserId Int
+  tripId         Int? // the trip it happened in
+  reason         String // "harassment" | "spam" | "inappropriate" | "other"
+  details        String?
+  status         String    @default("open") // "open" | "actioned" (account suspended) | "dismissed"
+  resolvedById   Int?
+  resolvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  reporter     User  @relation("ReportsMade", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedUser User  @relation("ReportsAgainst", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  resolvedBy   User? @relation("ReportsResolved", fields: [resolvedById], references: [id], onDelete: SetNull)
+  trip         Trip? @relation(fields: [tripId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
 }
