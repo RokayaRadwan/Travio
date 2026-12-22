@@ -45,13 +45,39 @@ router.post("/register", async (req, res) => {
   res.status(201).json({ user });
 });
 
+// FR-04: 5 wrong passwords in a row lock login for 15 minutes.
+const MAX_FAILED_LOGINS = 5;
+const LOCK_MINUTES = 15;
+const lockedMessage = (until) => {
+  const minutes = Math.max(1, Math.ceil((until - Date.now()) / 60000));
+  return `Too many failed attempts. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}, or reset your password.`;
+};
+
 router.post("/login", async (req, res) => {
   const email = normalizeEmail(req.body?.email);
   const password = typeof req.body?.password === "string" ? req.body.password : "";
 
   const user = email ? await prisma.user.findUnique({ where: { email } }) : null;
+  // A locked account says so even when the password is right: that's the point of the lock.
+  if (user?.lockedUntil && user.lockedUntil > new Date()) {
+    return res.status(429).json({ error: lockedMessage(user.lockedUntil), locked: true });
+  }
+
   const ok = user && (await bcrypt.compare(password, user.passwordHash));
   if (!ok) {
+    if (user) {
+      // Counted in the database, so two wrong attempts at the same moment both count.
+      const { failedLogins } = await prisma.user.update({
+        where: { id: user.id },
+        data: { failedLogins: { increment: 1 } },
+        select: { failedLogins: true },
+      });
+      if (failedLogins >= MAX_FAILED_LOGINS) {
+        const lockedUntil = new Date(Date.now() + LOCK_MINUTES * 60 * 1000);
+        await prisma.user.update({ where: { id: user.id }, data: { lockedUntil, failedLogins: 0 } });
+        return res.status(429).json({ error: lockedMessage(lockedUntil), locked: true });
+      }
+    }
     // Same message either way, so the form doesn't reveal which emails exist.
     return res.status(401).json({ error: "Email or password is incorrect" });
   }
@@ -59,6 +85,9 @@ router.post("/login", async (req, res) => {
   // Checked after the password, so the message doesn't reveal which emails exist.
   if (user.suspendedAt) return res.status(403).json({ error: SUSPENDED_MESSAGE, suspended: true });
 
+  if (user.failedLogins || user.lockedUntil) {
+    await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
+  }
   startSession(res, user.id);
   res.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role } });
 });
@@ -135,7 +164,10 @@ router.post("/reset-password/:token", async (req, res) => {
   const used = await prisma.$transaction(async (tx) => {
     const { count } = await tx.passwordReset.updateMany({ where: { id: reset.id, usedAt: null }, data: { usedAt: new Date() } });
     if (!count) return false;
-    await tx.user.update({ where: { id: reset.userId }, data: { passwordHash, passwordChangedAt: new Date() } });
+    await tx.user.update({
+      where: { id: reset.userId },
+      data: { passwordHash, passwordChangedAt: new Date(), failedLogins: 0, lockedUntil: null }, // also ends a lockout
+    });
     return true;
   });
   if (!used) return res.status(410).json({ error: LINK_DEAD });

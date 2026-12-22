@@ -209,7 +209,7 @@ A removed member's `Membership` is kept and marked with `removedAt`, so past exp
 | Method | Path | Who | Use case |
 |---|---|---|---|
 | POST | /api/auth/register | anyone | UC-01 |
-| POST | /api/auth/login | anyone | UC-02 |
+| POST | /api/auth/login | anyone | UC-02 (429 while locked: FR-04) |
 | POST | /api/auth/logout | anyone | UC-04 |
 | POST | /api/auth/forgot-password | anyone | UC-03 (same answer whether or not the email has an account) |
 | GET | /api/auth/reset-password/:token | anyone | UC-03 (410 once used or after 1 hour) |
@@ -306,7 +306,7 @@ On the client, `src/lib/useTripLive.js` listens and reconnects after the connect
 | Use case | Status |
 |---|---|
 | UC-01 Register account | Working (no verification email yet) |
-| UC-02 Log in | Working (2FA and lockout: not started; every session lasts 7 days) |
+| UC-02 Log in | Working — 5 wrong passwords in a row lock login for 15 minutes (a password reset ends the lock); every session lasts 7 days; no two-factor login |
 | UC-03 Reset forgotten password | Working — a link by email (printed in the server terminal unless `SMTP_URL` is set), single use, 1 hour; logs out every other session |
 | UC-04 Log out | Working |
 | UC-05 Manage profile and settings | Working — change name, email (with the current password) and password; a new password logs out every other session |
