@@ -10,6 +10,7 @@ import Home from "./pages/Home.jsx";
 import CreateTrip from "./pages/CreateTrip.jsx";
 import Trip from "./pages/Trip.jsx";
 import Join from "./pages/Join.jsx";
+import Invitations from "./pages/Invitations.jsx";
 import Settings from "./pages/Settings.jsx";
 import NotFound from "./pages/NotFound.jsx";
 import AdminPage from "./pages/admin/AdminPage.jsx";
@@ -34,6 +35,7 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password/:token" element={<ResetPassword />} />
       <Route path="/join/:token" element={<Join />} />
+      <Route path="/invitations" element={<RequireAuth><Invitations /></RequireAuth>} />
       <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
       <Route path="/trips/new" element={<RequireAuth><CreateTrip /></RequireAuth>} />
       <Route path="/trips/:tripId" element={<RequireAuth><Trip /></RequireAuth>} />

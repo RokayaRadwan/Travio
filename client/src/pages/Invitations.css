@@ -1,0 +1,13 @@
+.invites-intro { margin-top: 8px; color: var(--muted); font-size: 15px; max-width: 640px; }
+.invites-list { list-style: none; margin: 24px 0 0; padding: 0; display: flex; flex-direction: column; gap: 16px; max-width: 980px; }
+.invite-card { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; padding: 20px; }
+.invite-card__band { flex: none; width: 72px; height: 72px; border-radius: 18px; display: grid; place-items: center; font-family: var(--font-mono, monospace); font-size: 18px; font-weight: 600; color: var(--ink); }
+.invite-card__body { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.invite-card__trip { font-size: 20px; }
+.invite-card__meta { color: var(--muted); font-size: 14px; }
+.invite-card__from { font-size: 14px; }
+.invite-card__actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.invites-empty { margin-top: 24px; max-width: 640px; padding: 28px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.invites-empty__title { font-size: 20px; }
+.invites-empty p { color: var(--muted); }
+.invites-empty__link { font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }

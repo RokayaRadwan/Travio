@@ -238,6 +238,7 @@ A removed member's `Membership` is kept and marked with `removedAt`, so past exp
 | GET | /api/trips/:tripId | member | — |
 | PUT | /api/trips/:tripId | organizer | UC-11 |
 | POST | /api/trips/:tripId/invitations | organizer | UC-09 (with `email`, the link is emailed: FR-13) |
+| GET | /api/invitations | logged in | UC-10 (open invitations emailed to you, for the Invitations page) |
 | GET | /api/invitations/:token | anyone | UC-10 |
 | POST | /api/invitations/:token/accept | logged in | UC-10 |
 | POST | /api/invitations/:token/decline | logged in | UC-10 |
@@ -351,7 +352,7 @@ happens); a repayment recorded to you or confirmed; an administrator's decision 
 | UC-07 View notifications | Working — the bell on My trips, Settings and trip pages; invitations, trip changes and budget alerts, live; mark one or all as read |
 | UC-08 Create trip | Working — destination search suggests places as you type (a built-in list of 250 places; any other place can be typed) |
 | UC-09 Invite members | Working — share a single-use link, or send one to an email address (FR-13) |
-| UC-10 Respond to invitation | Working — accept or decline via link |
+| UC-10 Respond to invitation | Working — accept or decline via the link, or from the Invitations page for invitations emailed to you |
 | UC-11 Edit trip details | Working — shortening the dates lists the activities and open proposals on the removed days, and deletes them once confirmed |
 | UC-12 Remove member | Working (the member's balance must be settled first) |
 | UC-13 View itinerary | Working, with live updates (weather and travel times not started) |

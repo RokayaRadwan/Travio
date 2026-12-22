@@ -1,4 +1,5 @@
-// UC-10 Respond to invitation: preview, accept (FR-14) and decline (FR-15) via the link.
+// UC-10 Respond to invitation: preview, accept (FR-14) and decline (FR-15) via the link,
+// and the list of invitations emailed to you (the Home side menu's Invitations page).
 const express = require("express");
 const prisma = require("../db");
 const requireAuth = require("../middleware/requireAuth");
@@ -14,6 +15,41 @@ const STATUS_MESSAGES = {
   declined: "This invitation was declined. Ask the organizer for a new one if you change your mind.",
   expired: "This invite link has expired. Ask the organizer for a new one.",
 };
+
+// Your pending invitations: the ones emailed to your address (FR-13) that are still
+// open, newest first, one per trip, leaving out trips you already belong to.
+router.get("/", requireAuth, async (req, res) => {
+  const rows = await prisma.invitation.findMany({
+    where: { email: req.user.email, usedAt: null, declinedAt: null, expiresAt: { gt: new Date() } },
+    include: {
+      trip: {
+        select: {
+          id: true, name: true, destination: true, startDate: true, endDate: true,
+          _count: { select: { memberships: { where: ACTIVE } } },
+          memberships: { where: { userId: req.user.id, ...ACTIVE }, select: { id: true } },
+        },
+      },
+      sentBy: { select: { name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  const seen = new Set();
+  const invitations = [];
+  for (const inv of rows) {
+    if (inv.trip.memberships.length > 0 || seen.has(inv.tripId)) continue;
+    seen.add(inv.tripId);
+    const { _count, memberships, ...trip } = inv.trip;
+    invitations.push({
+      id: inv.id,
+      token: inv.token,
+      invitedBy: inv.sentBy.name,
+      createdAt: inv.createdAt,
+      expiresAt: inv.expiresAt,
+      trip: { ...trip, memberCount: _count.memberships },
+    });
+  }
+  res.json({ invitations });
+});
 
 // Public: lets a visitor see which trip the link is for before logging in.
 // Shows the member count, not member names, since anyone with the link can see it.
