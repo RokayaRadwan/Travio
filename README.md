@@ -48,6 +48,11 @@ each email is printed in the terminal running `npm run dev`: copy its link from 
 the browser. To really send it, set `SMTP_URL` (e.g. `smtps://you%40gmail.com:app-password@smtp.gmail.com:465`)
 and optionally `MAIL_FROM`.
 
+**Maps (FR-24):** the place search in the activity form and the map on each itinerary day use
+OpenStreetMap (Nominatim for the search, its map tiles for the map). There's no API key, but the
+browser and the API need internet, and Nominatim allows about one search a second for the whole
+app, so the API queues searches and remembers answers for a day.
+
 ## The shared database: rules
 
 All three of us use **one** Supabase database, so anything you do to it, everyone sees.
@@ -109,8 +114,10 @@ To skip steps 1 to 5, log in as `organizer@travio.test` and, in the private wind
 
 **Itinerary and proposals**
 
-6. Organizer, **Itinerary** tab: add an activity. Add a second one at an overlapping time to see
-   the overlap warning, then select **Continue anyway**.
+6. Organizer, **Itinerary** tab: add an activity. In **Place**, type part of a name (for example
+   "Qaitbay") and pick a result: the day's map shows it as pin 1. Add a second one at an overlapping
+   time to see the overlap warning, then select **Continue anyway**. Pins are numbered in time order
+   and joined by a line; select one to see the activity.
 7. Participant, **Decisions** tab: propose an activity for a later day of the trip. It appears on
    the organizer's screen.
 8. Participant: vote Yes. Organizer: approve it. It joins the itinerary, marked
@@ -262,6 +269,10 @@ A removed member's `Membership` is kept and marked with `removedAt`, so past exp
 | GET | /api/trips/:tripId/documents | member | UC-21 |
 | POST | /api/trips/:tripId/documents | member | UC-21 (multipart, one JPG, PNG or PDF up to 5 MB in the field `file`) |
 | GET | /api/trips/:tripId/documents/:id/file | member | UC-21 (opens in the browser; `?download=1` saves it) |
+| GET | /api/places?q=citadel&near=Alexandria | logged in | FR-24 place search (OpenStreetMap; `near` is the trip's destination, whose places come first) |
+
+Activities and proposals take optional `lat` and `lng` with `place`: send both (set when the place
+was picked from the search) or neither. An activity without them has no pin on the map.
 
 Documents are stored in the shared database, not on a laptop's disk, so everyone can open them.
 Never select `data` in a query that lists documents.
@@ -355,8 +366,8 @@ happens); a repayment recorded to you or confirmed; an administrator's decision 
 | UC-10 Respond to invitation | Working — accept or decline via the link, or from the Invitations page for invitations emailed to you |
 | UC-11 Edit trip details | Working — shortening the dates lists the activities and open proposals on the removed days, and deletes them once confirmed |
 | UC-12 Remove member | Working (the member's balance must be settled first) |
-| UC-13 View itinerary | Working, with live updates (weather and travel times not started) |
-| UC-14 Add activity | Working |
+| UC-13 View itinerary | Working, with live updates and a map of each day's places (weather and travel times not started) |
+| UC-14 Add activity | Working — the place can be picked from a search, which pins it on the day's map (FR-24) |
 | UC-15 Edit or move activity | Working |
 | UC-16 Delete activity | Working |
 | UC-18 Create proposal | Working |
@@ -371,7 +382,7 @@ happens); a repayment recorded to you or confirmed; an administrator's decision 
 | UC-27 Set personal budget | Working — seen only by its owner |
 | UC-28 Record repayment | Working — the payer records the full amount, or part of it with Other amount, and the receiver confirms or rejects it; once confirmed, the payer or the organizer can delete it (FR-51) |
 | UC-29 Manage user accounts | Working — search, suspend, restore (no "resend verification" until FR-02) |
-| UC-31 Monitor system health | Working — API, database (with its response time) and the email service, which is checked by logging in to the SMTP server when `SMTP_URL` is set and otherwise shows as not set up |
+| UC-31 Monitor system health | Working — API, database (with its response time), the email service, which is checked by logging in to the SMTP server when `SMTP_URL` is set and otherwise shows as not set up, and maps and place search (OpenStreetMap's status page) |
 | UC-30 Review abuse reports | Working — members report another member from the trip's Members tab (flag button); the admin suspends the account (closing every open report about them) or dismisses the report, and the reporter is notified. Reports are made in the app, not by email |
 | UC-17 | Not started (Later) |
 
@@ -381,4 +392,6 @@ happens); a repayment recorded to you or confirmed; an administrator's decision 
   printed in the server terminal unless `SMTP_URL` is set.
 - Asking for password reset links isn't rate limited.
 - Trip documents can't be deleted yet.
+- The map and place search need internet. If OpenStreetMap is down, the place can still be typed,
+  but it gets no pin.
 - Trip details and the member list don't update live; reload to see another member's change.

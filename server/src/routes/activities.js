@@ -53,6 +53,10 @@ function timeRange(activity) {
   return `${activity.startTime}–${hh}:${mm}`;
 }
 
+// A value the form actually sent ("" means the field was left empty)
+const given = (v) => v !== undefined && v !== null && v !== "";
+const hasPin = (data) => given(data.lat) && given(data.lng);
+
 // Checks the activity details. Returns { field: "message" } for every problem (FR-25)
 function validateActivity(data, trip) {
   const errors = {};
@@ -79,6 +83,14 @@ function validateActivity(data, trip) {
   }
 
   if (data.place && data.place.length > 200) errors.place = "Place must be 200 characters or fewer";
+  // A map pin comes with a place picked from the search (FR-24). Both or neither.
+  if (given(data.lat) || given(data.lng)) {
+    const lat = Number(data.lat);
+    const lng = Number(data.lng);
+    if (!hasPin(data) || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+      errors.place = "That place's map location isn't valid. Pick it from the list again.";
+    }
+  }
   if (data.notes && data.notes.length > 1000) errors.notes = "Notes must be 1,000 characters or fewer";
 
   const links = (data.links || "").split("\n").map((l) => l.trim()).filter(Boolean);
@@ -102,6 +114,9 @@ function cleanActivity(data) {
     startTime: data.startTime,
     durationMin: Number(data.durationMin),
     place: data.place ? data.place.trim() : null,
+    // No place, no pin
+    lat: data.place?.trim() && hasPin(data) ? Number(data.lat) : null,
+    lng: data.place?.trim() && hasPin(data) ? Number(data.lng) : null,
     notes: data.notes ? data.notes.trim() : null,
     links: data.links ? data.links.trim() : null,
   };

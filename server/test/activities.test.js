@@ -37,3 +37,18 @@ test("only the organizer changes activities; participants are told to propose in
   assert.equal(res.code, 403);
   assert.equal(res.body.error, "Only the organizer can add or change activities directly. Propose it instead.");
 });
+
+test("map pin: both coordinates or none, in range, and only with a place (FR-24)", () => {
+  const { cleanActivity } = require("../src/routes/activities").helpers;
+  const base = { name: "Citadel", day: "2026-12-19", startTime: "14:00", durationMin: 90, place: "Citadel of Qaitbay" };
+  assert.deepEqual(validateActivity({ ...base, lat: 31.21, lng: 29.88 }, trip), {});
+  assert.deepEqual(validateActivity({ ...base, lat: "", lng: "" }, trip), {});
+  assert.ok(validateActivity({ ...base, lat: 31.21 }, trip).place);
+  assert.ok(validateActivity({ ...base, lat: 95, lng: 29.88 }, trip).place);
+  assert.ok(validateActivity({ ...base, lat: "north", lng: 29.88 }, trip).place);
+
+  assert.deepEqual([cleanActivity({ ...base, lat: "31.21", lng: "29.88" })].map(({ lat, lng }) => [lat, lng]), [[31.21, 29.88]]);
+  const noPlace = cleanActivity({ ...base, place: "  ", lat: 31.21, lng: 29.88 });
+  assert.equal(noPlace.lat, null);
+  assert.equal(noPlace.lng, null);
+});

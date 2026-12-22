@@ -2,7 +2,7 @@
 // that file only exports a component (needed for fast refresh).
 
 export const EMPTY_FORM = {
-  name: "", day: "", startTime: "", durationMin: "", place: "", notes: "", links: "", reason: "",
+  name: "", day: "", startTime: "", durationMin: "", place: "", lat: null, lng: null, notes: "", links: "", reason: "",
 };
 
 // "2026-11-14" -> "Sat 14 Nov"

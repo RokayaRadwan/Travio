@@ -6,10 +6,11 @@ import { Button } from "../components/Button.jsx";
 import Dialog, { DialogHeader } from "../components/Dialog.jsx";
 import Field from "../components/Field.jsx";
 import Icon from "../components/Icon.jsx";
+import PlaceField from "../components/PlaceField.jsx";
 import { dayLabel } from "./helpers";
 
 export default function ActivityForm({
-  form, days, title, submitLabel = "Save", showReason = false, note,
+  form, days, title, submitLabel = "Save", showReason = false, note, near,
   onChange, onSave, onSaveAnyway, onCancel,
 }) {
   const titleId = useId();
@@ -40,7 +41,10 @@ export default function ActivityForm({
           <Field label="Duration (min) *" type="number" min="5" max="1440" step="5" {...field("durationMin")} placeholder="e.g. 90" />
         </div>
 
-        <Field label="Place" {...field("place")} placeholder="e.g. Qaitbay Citadel, Alexandria" />
+        {/* A picked place carries its map pin (FR-24); typed text alone has none */}
+        <PlaceField id="act-place" value={values.place} pinned={values.lat != null} near={near} error={errors.place}
+          onType={(text) => { onChange("place", text); onChange("lat", null); onChange("lng", null); }}
+          onPick={({ place, lat, lng }) => { onChange("place", place); onChange("lat", lat); onChange("lng", lng); }} />
         <Field label="Notes" as="textarea" rows={2} maxLength={1000} {...field("notes")} />
         <Field label="Links (one per line)" as="textarea" rows={2} {...field("links")} placeholder="https://…" />
         {showReason && (

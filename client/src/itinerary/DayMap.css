@@ -1,0 +1,23 @@
+/* The day's map (FR-24) */
+.day-map {
+  margin-top: 16px;
+  height: 280px;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--line);
+  overflow: hidden;
+  z-index: 0; /* keep Leaflet's panes under dialogs and menus */
+  isolation: isolate;
+  background: var(--track);
+}
+.day-map:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+@media (max-width: 640px) { .day-map { height: 220px; } }
+
+.day-map__pin {
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: var(--ink); color: #fff;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 8px rgba(16, 37, 43, 0.35);
+  font: 700 14px/1 var(--font-body);
+}
+.day-map .leaflet-popup-content { font: 14px/1.45 var(--font-body); color: var(--ink); }

@@ -5,7 +5,7 @@
 // Changes for the merge: the trip page now owns the header and tabs, real login
 // replaces the "Viewing as" picker and x-user headers, messages are toasts, and
 // Delete uses a styled confirm dialog instead of window.confirm.
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../components/Button.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import Icon from "../components/Icon.jsx";
@@ -13,6 +13,9 @@ import { useToast } from "../lib/toastContext";
 import ActivityForm from "./ActivityForm";
 import { EMPTY_FORM, dayLabel, durationLabel, endTime, linkList, shortLink } from "./helpers";
 import "./Itinerary.css";
+
+// Leaflet is big, so the map loads only when a day has pins (FR-24)
+const DayMap = lazy(() => import("./DayMap.jsx"));
 
 export default function Itinerary({ tripId, isOrganizer, onPropose, version }) {
   const [data, setData] = useState(null);          // { trip, days, activities }
@@ -68,6 +71,8 @@ export default function Itinerary({ tripId, isOrganizer, onPropose, version }) {
         startTime: activity.startTime,
         durationMin: String(activity.durationMin),
         place: activity.place || "",
+        lat: activity.lat ?? null,
+        lng: activity.lng ?? null,
         notes: activity.notes || "",
         links: activity.links || "",
       },
@@ -128,6 +133,13 @@ export default function Itinerary({ tripId, isOrganizer, onPropose, version }) {
     load();
   }
 
+  // The day's activities with a map location, numbered in time order like the list
+  const pins = useMemo(() => {
+    const day = (data?.activities || []).filter((a) => a.day === selectedDay && a.lat != null && a.lng != null);
+    return day.map((a, i) => ({ id: a.id, n: i + 1, name: a.name, startTime: a.startTime, place: a.place, lat: a.lat, lng: a.lng }));
+  }, [data, selectedDay]);
+  const pinNumber = new Map(pins.map((p) => [p.id, p.n]));
+
   if (loadError) return <p className="alert" role="alert">{loadError}</p>;
   if (!data) return <p className="itin-loading">Loading itinerary…</p>;
 
@@ -166,6 +178,12 @@ export default function Itinerary({ tripId, isOrganizer, onPropose, version }) {
           <p className="itin-hint">Your idea goes to Decisions for the group to vote on.</p>
         )}
 
+        {pins.length > 0 && (
+          <Suspense fallback={<div className="day-map" aria-hidden="true" />}>
+            <DayMap pins={pins} label={`Map of ${dayLabel(selectedDay)}: ${pins.length} ${pins.length === 1 ? "place" : "places"}`} />
+          </Suspense>
+        )}
+
         {/* The day's activities in time order (FR-21) */}
         {dayActivities.length === 0 ? (
           <div className="itin-empty">
@@ -189,8 +207,12 @@ export default function Itinerary({ tripId, isOrganizer, onPropose, version }) {
                       {a.place && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <Icon name="pin" size={14} strokeWidth={2} />
-                          <span>{a.place}</span>
+                          <span className="act__place">
+                            {pinNumber.has(a.id)
+                              ? <span className="act__pin" title="Number on the map">{pinNumber.get(a.id)}</span>
+                              : <Icon name="pin" size={14} strokeWidth={2} />}
+                            <span>{a.place}</span>
+                          </span>
                         </>
                       )}
                     </div>
@@ -231,6 +253,7 @@ export default function Itinerary({ tripId, isOrganizer, onPropose, version }) {
           form={form}
           days={data.days}
           title={form.mode === "add" ? "Add activity" : "Edit activity"}
+          near={data.trip.destination}
           onChange={updateField}
           onSave={() => saveActivity(false)}
           onSaveAnyway={() => saveActivity(true)}
