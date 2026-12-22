@@ -19,7 +19,9 @@ The server needs a `server/.env` file with the database connection:
   `server` folder, next to `package.json`. Nothing in it needs changing.
 - **Team members:** run `cp .env.example .env` (Windows: `copy .env.example .env`), then fill in
   `DATABASE_URL` and `DIRECT_URL` from the Supabase dashboard: the project → **Connect** →
-  **ORMs** → **Prisma**, with the database password in place of `[YOUR-PASSWORD]`. Never commit `.env`.
+  **ORMs** → **Prisma**, with the database password in place of `[YOUR-PASSWORD]`. Use the
+  **Session pooler** (port 5432) for both, and end `DATABASE_URL` with `?connection_limit=3`,
+  as in `.env.example`. Never commit `.env`.
 
 Then:
 
