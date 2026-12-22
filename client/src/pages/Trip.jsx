@@ -298,11 +298,16 @@ export default function Trip() {
         <EditTripDialog
           trip={trip}
           onClose={() => setEditOpen(false)}
-          onSaved={(updated) => {
+          onSaved={(updated, deleted) => {
             setTrip((prev) => ({ ...prev, ...updated }));
             setItineraryKey((k) => k + 1);
             setEditOpen(false);
-            toast("Trip updated");
+            const n = (count, one, many) => count && `${count} ${count === 1 ? one : many}`;
+            const gone = [
+              n(deleted?.activities, "activity", "activities"),
+              n(deleted?.proposals, "open proposal", "open proposals"),
+            ].filter(Boolean);
+            toast(gone.length ? `Trip updated. Deleted ${gone.join(" and ")} on the removed days` : "Trip updated");
           }}
         />
       )}
