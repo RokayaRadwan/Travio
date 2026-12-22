@@ -370,7 +370,7 @@ happens); a repayment recorded to you or confirmed; an administrator's decision 
 | UC-27 Set personal budget | Working — seen only by its owner |
 | UC-28 Record repayment | Working — the payer records the full amount, or part of it with Other amount, and the receiver confirms or rejects it; once confirmed, the payer or the organizer can delete it (FR-51) |
 | UC-29 Manage user accounts | Working — search, suspend, restore (no "resend verification" until FR-02) |
-| UC-31 Monitor system health | Partial — API and database checked; email, maps and weather not connected yet |
+| UC-31 Monitor system health | Working — API, database (with its response time) and the email service, which is checked by logging in to the SMTP server when `SMTP_URL` is set and otherwise shows as not set up |
 | UC-30 Review abuse reports | Working — members report another member from the trip's Members tab (flag button); the admin suspends the account (closing every open report about them) or dismisses the report, and the reporter is notified. Reports are made in the app, not by email |
 | UC-17 | Not started (Later) |
 

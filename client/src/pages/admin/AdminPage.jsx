@@ -14,7 +14,9 @@ import { useToast } from "../../lib/toastContext";
 import useTitle from "../../lib/useTitle";
 import AdminLayout from "./AdminLayout.jsx";
 
-const STATUS_TEXT = { operational: "Operational", down: "Down", not_connected: "Not connected yet" };
+const STATUS_TEXT = { operational: "Operational", down: "Down", not_connected: "Not set up" };
+// Shown under a service that isn't set up, so the admin knows what that means.
+const NOT_SET_UP = { email: "Emails are printed in the server terminal. Set SMTP_URL to send them." };
 const monthYear = (iso) => new Date(iso).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
 
 function HealthSection() {
@@ -55,6 +57,7 @@ function HealthSection() {
                 {STATUS_TEXT[s.status]}
               </b>
               {s.ms !== undefined && <span className="admin-muted">Answered in {s.ms} ms</span>}
+              {s.status === "not_connected" && NOT_SET_UP[s.id] && <span className="admin-muted">{NOT_SET_UP[s.id]}</span>}
             </li>
           ))}
         </ul>
