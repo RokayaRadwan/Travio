@@ -23,7 +23,7 @@ function Votes({ proposal: p }) {
   );
 }
 
-export default function Decisions({ tripId, days, isOrganizer, proposeDay, onProposeDayUsed, onItineraryChanged, onOpenCount, version }) {
+export default function Decisions({ tripId, days, destination, isOrganizer, proposeDay, onProposeDayUsed, onItineraryChanged, onOpenCount, version }) {
   const [proposals, setProposals] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [form, setForm] = useState(null);
@@ -203,6 +203,7 @@ export default function Decisions({ tripId, days, isOrganizer, proposeDay, onPro
           days={days}
           title="Propose an activity"
           submitLabel="Submit proposal"
+          near={destination}
           showReason
           note={form.values.day ? `Voting closes ${dayLabel(form.values.day)} at 00:00.` : ""}
           onChange={updateField}

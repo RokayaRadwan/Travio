@@ -193,7 +193,7 @@ export default function Trip() {
     }
     if (tab === "decisions") {
       return (
-        <Decisions tripId={trip.id} days={tripDays(trip.startDate, trip.endDate)} isOrganizer={isOrganizer} version={liveVersion}
+        <Decisions tripId={trip.id} days={tripDays(trip.startDate, trip.endDate)} destination={trip.destination} isOrganizer={isOrganizer} version={liveVersion}
           proposeDay={proposeDay} onProposeDayUsed={() => setProposeDay(null)}
           onItineraryChanged={() => setItineraryKey((k) => k + 1)} onOpenCount={setOpenProposals} />
       );

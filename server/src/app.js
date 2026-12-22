@@ -13,6 +13,7 @@ const documentRoutes = require("./routes/documents");
 const expenseRoutes = require("./routes/expenses");
 const adminRoutes = require("./routes/admin");
 const notificationRoutes = require("./routes/notifications");
+const placeRoutes = require("./routes/places");
 
 const app = express();
 
@@ -30,6 +31,7 @@ app.use("/api", proposalRoutes);
 app.use("/api/trips/:tripId/documents", documentRoutes);
 app.use("/api/trips/:tripId", expenseRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/places", placeRoutes);
 // System administrator (UC-29, UC-31)
 app.use("/api/admin", adminRoutes);
 

@@ -11,13 +11,15 @@ const { ACTIVE } = require("../lib/members");
 const { disconnectUser } = require("../live");
 const { notify } = require("../lib/notify");
 const { checkMail } = require("../lib/mail");
+const { checkPlaces } = require("../lib/places");
 
 const router = express.Router();
 router.use(requireAuth, requireAdmin);
 
 // UC-31: the API answers (or this wouldn't run), the database is checked with a
-// trivial query, and the email service by logging in to the SMTP server (when SMTP_URL
-// is set). Travio uses no maps or weather service.
+// trivial query, the email service by logging in to the SMTP server (when SMTP_URL
+// is set), and the place search and map service (OpenStreetMap) by its status page.
+// Travio uses no weather service.
 router.get("/health", async (req, res) => {
   const started = Date.now();
   let database;
@@ -27,13 +29,14 @@ router.get("/health", async (req, res) => {
   } catch {
     database = { status: "down" };
   }
-  const email = await checkMail();
+  const [email, places] = await Promise.all([checkMail(), checkPlaces()]);
   res.json({
     checkedAt: new Date(),
     services: [
       { id: "api", name: "API", status: "operational" },
       { id: "database", name: "Database", ...database },
       { id: "email", name: "Email service", ...email },
+      { id: "places", name: "Maps and place search", ...places },
     ],
   });
 });
