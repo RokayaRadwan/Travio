@@ -137,6 +137,8 @@ model Activity {
   startTime   String // the time, e.g. "09:00"
   durationMin Int // how long it takes, in minutes
   place       String?
+  lat         Float? // map pin for the place, set when it was picked from the place search (FR-24)
+  lng         Float?
   notes       String?
   links       String? // one link per line
   proposedBy  String? // name of whoever proposed it, if it came from an approved proposal
@@ -157,6 +159,8 @@ model Proposal {
   startTime   String
   durationMin Int
   place       String?
+  lat         Float? // copied to the activity when the proposal is approved
+  lng         Float?
   notes       String?
   links       String?
   reason      String?
