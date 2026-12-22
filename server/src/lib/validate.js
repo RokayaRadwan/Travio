@@ -56,6 +56,25 @@ function validateTrip(body = {}) {
     : { data: { name, destination, description, startDate, endDate } };
 }
 
+// UC-05: the profile form. Returns { data: { name, email } } or { errors }.
+function validateProfile(body = {}) {
+  const name = clean(body.name);
+  const email = normalizeEmail(body.email);
+  const errors = {};
+  if (!name) errors.name = "Enter your name";
+  else if (name.length > MAX_TEXT) errors.name = "Name is too long";
+  if (!EMAIL_RE.test(email)) errors.email = "Enter a valid email address";
+  return Object.keys(errors).length ? { errors } : { data: { name, email } };
+}
+
+// A new password (UC-03, UC-05). Returns an error message or null.
+function newPasswordError(password) {
+  if (typeof password !== "string" || password.length < MIN_PASSWORD) {
+    return `Password must be at least ${MIN_PASSWORD} characters`;
+  }
+  return null;
+}
+
 // "valid" | "used" | "declined" | "expired" for an Invitation row.
 function invitationStatus(invitation, now = new Date()) {
   if (invitation.usedAt) return "used";
@@ -80,6 +99,8 @@ module.exports = {
   parseId,
   validateRegistration,
   validateTrip,
+  validateProfile,
+  newPasswordError,
   invitationStatus,
   EMAIL_RE,
 };

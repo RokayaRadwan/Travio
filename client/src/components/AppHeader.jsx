@@ -20,7 +20,11 @@ export default function AppHeader({ back }) {
             </Link>
           )}
         </div>
-        {user && <Avatar name={user.name} size={38} />}
+        {user && (
+          <Link to="/settings" className="app-header__me" aria-label="Settings">
+            <Avatar name={user.name} size={38} label={false} />
+          </Link>
+        )}
       </div>
     </header>
   );

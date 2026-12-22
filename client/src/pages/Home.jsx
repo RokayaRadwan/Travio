@@ -1,61 +1,16 @@
 // UC-06 View my trips (MyTrips.dc.html): upcoming / past / organized by me, search.
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../authContext";
-import { Avatar } from "../components/Avatar.jsx";
 import { ButtonLink } from "../components/Button.jsx";
 import Icon from "../components/Icon.jsx";
-import Logo from "../components/Logo.jsx";
+import HomeSidebar from "../components/HomeSidebar.jsx";
 import Tabs from "../components/Tabs.jsx";
 import TicketCard from "../components/TicketCard.jsx";
 import { cityCode, firstName, formatRange, greeting, relativeToTrip, todayIso } from "../lib/format";
 import useTitle from "../lib/useTitle";
 import "./Home.css";
-
-// Only "My trips" has a backend so far; the rest show as "Soon".
-// Balances across trips is not part of the final version: each trip's
-// balances are on its Expenses tab (UC-25).
-const SOON = [
-  { label: "Invitations", icon: "mail" },
-  { label: "Settings", icon: "settings" },
-];
-
-function Sidebar() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-
-  async function handleLogout() {
-    await logout();
-    navigate("/login");
-  }
-
-  return (
-    <aside className="home-side">
-      <div className="home-side__logo"><Logo size={32} /></div>
-      <nav className="home-side__nav" aria-label="Main">
-        <Link to="/" className="home-side__link home-side__link--active" aria-current="page">
-          <Icon name="plane" />My trips
-        </Link>
-        {SOON.map((item) => (
-          <span key={item.label} className="home-side__link home-side__link--soon" aria-disabled="true">
-            <Icon name={item.icon} />{item.label}<span className="home-side__soon">Soon</span>
-          </span>
-        ))}
-      </nav>
-      <div className="home-side__user">
-        <Avatar name={user.name} size={38} label={false} />
-        <div className="home-side__who">
-          <div className="home-side__name">{user.name}</div>
-          <div className="home-side__email">{user.email}</div>
-        </div>
-        <button type="button" className="home-side__logout" onClick={handleLogout} aria-label="Log out">
-          <Icon name="logout" size={18} />
-        </button>
-      </div>
-    </aside>
-  );
-}
 
 function NewTripCard({ big }) {
   return (
@@ -94,7 +49,7 @@ export default function Home() {
 
   return (
     <div className="home">
-      <Sidebar />
+      <HomeSidebar active="trips" />
 
       <main className="home-main">
         <div className="home-main__head">
